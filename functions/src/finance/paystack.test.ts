@@ -24,6 +24,29 @@ describe("verifyPaystackWebhookSignature", () => {
 });
 
 describe("PaystackClient", () => {
+  it("returns active Nigerian banks with names and codes for the payout picker", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: true,
+          data: [
+            { name: "Access Bank", code: "044", active: true },
+            { name: "Closed Bank", code: "999", active: false },
+            { name: "Malformed Bank", code: "", active: true },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    const client = new PaystackClient("sk_test_example", fetcher);
+
+    await expect(client.listBanks()).resolves.toEqual([{ name: "Access Bank", code: "044" }]);
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://api.paystack.co/bank?country=nigeria&currency=NGN&perPage=100",
+      { method: "GET", headers: { Authorization: "Bearer sk_test_example" } },
+    );
+  });
+
   it("verifies transfer status before treating a transfer webhook as final", async () => {
     const fetcher = vi.fn().mockResolvedValue(
       new Response(

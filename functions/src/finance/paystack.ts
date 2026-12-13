@@ -31,6 +31,11 @@ export interface ResolvedBankAccount {
   accountNumber: string;
 }
 
+export interface PaystackBank {
+  name: string;
+  code: string;
+}
+
 export interface PaystackTransferResult {
   reference: string;
   transferCode: string | null;
@@ -137,6 +142,37 @@ export class PaystackClient {
       throw new PaystackApiError("Paystack returned an invalid bank account.");
     }
     return { accountName: data.account_name, accountNumber: data.account_number };
+  }
+
+  async listBanks(): Promise<PaystackBank[]> {
+    const query = new URLSearchParams({
+      country: "nigeria",
+      currency: "NGN",
+      perPage: "100",
+    });
+    const response = await this.fetcher(`${PAYSTACK_API}/bank?${query}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${this.secretKey}` },
+    });
+    const { data } = await this.readResponse(response, "Paystack bank list retrieval failed.");
+    if (!Array.isArray(data)) {
+      throw new PaystackApiError("Paystack returned an invalid bank list.");
+    }
+
+    return data.flatMap((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+      const bank = entry as Record<string, unknown>;
+      if (
+        bank.active !== true ||
+        typeof bank.name !== "string" ||
+        !bank.name.trim() ||
+        typeof bank.code !== "string" ||
+        !bank.code.trim()
+      ) {
+        return [];
+      }
+      return [{ name: bank.name.trim(), code: bank.code.trim() }];
+    });
   }
 
   async createTransferRecipient(input: {

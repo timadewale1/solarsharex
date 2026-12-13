@@ -1438,6 +1438,15 @@ export const paystackWebhook = onRequest(
   },
 );
 
+export const getPayoutBanks = onCall(
+  { region: "us-central1", secrets: [PAYSTACK_SECRET_KEY] },
+  async (request) => {
+    const auth = requireAuth(request.auth);
+    requireRole(auth, ["asset_owner", "operator", "booking_agent"]);
+    return new PaystackClient(PAYSTACK_SECRET_KEY.value()).listBanks();
+  },
+);
+
 export const savePayoutAccount = onCall(
   { region: "us-central1", secrets: [PAYSTACK_SECRET_KEY] },
   async (request) => {
@@ -1452,6 +1461,9 @@ export const savePayoutAccount = onCall(
         "Enter a valid bank code and 10-digit account number.",
       );
     const client = new PaystackClient(PAYSTACK_SECRET_KEY.value());
+    const bank = (await client.listBanks()).find((item) => item.code === bankCode);
+    if (!bank)
+      throw new HttpsError("invalid-argument", "Choose an active bank from the bank list.");
     const verified = await client.resolveBankAccount(accountNumber, bankCode);
     if (verified.accountNumber !== accountNumber)
       throw new HttpsError("failed-precondition", "Paystack returned a different account number.");
@@ -1475,6 +1487,7 @@ export const savePayoutAccount = onCall(
       accountName: verified.accountName,
       accountNumberLast4: accountNumber.slice(-4),
       bankCode,
+      bankName: bank.name,
       recipientCode,
       verifiedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -1485,6 +1498,7 @@ export const savePayoutAccount = onCall(
       accountName: verified.accountName,
       accountNumberLast4: accountNumber.slice(-4),
       bankCode,
+      bankName: bank.name,
     };
   },
 );

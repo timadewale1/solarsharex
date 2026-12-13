@@ -3,7 +3,7 @@
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
-import { requestWalletWithdrawal, savePayoutAccount } from "@/lib/booking-actions";
+import { getPayoutBanks, requestWalletWithdrawal, savePayoutAccount } from "@/lib/booking-actions";
 
 type WalletData = {
   availableBalanceKobo?: number;
@@ -17,6 +17,12 @@ type PayoutAccount = {
   accountName?: string;
   accountNumberLast4?: string;
   bankCode?: string;
+  bankName?: string;
+};
+
+type PayoutBank = {
+  name: string;
+  code: string;
 };
 
 type PayoutRecord = {
@@ -40,12 +46,37 @@ export function WalletDashboard() {
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [account, setAccount] = useState<PayoutAccount | null>(null);
   const [payouts, setPayouts] = useState<PayoutRecord[]>([]);
+  const [banks, setBanks] = useState<PayoutBank[]>([]);
+  const [bankSearch, setBankSearch] = useState("");
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [amountNgn, setAmountNgn] = useState("");
   const [editingAccount, setEditingAccount] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [banksLoading, setBanksLoading] = useState(true);
+  const [banksError, setBanksError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getPayoutBanks()
+      .then((result) => {
+        if (active) setBanks(result);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setBanksError(
+            error instanceof Error ? error.message : "Could not load the bank list from Paystack.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setBanksLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const uid = getFirebaseAuth().currentUser?.uid;
@@ -121,6 +152,11 @@ export function WalletDashboard() {
   const heldBalanceKobo =
     wallet?.heldBalanceKobo ??
     (typeof wallet?.heldBalance === "number" ? Math.round(wallet.heldBalance * 100) : 0);
+  const filteredBanks = banks.filter((bank) =>
+    bank.name.toLocaleLowerCase().includes(bankSearch.trim().toLocaleLowerCase()),
+  );
+  const payoutBankName =
+    account?.bankName ?? banks.find((bank) => bank.code === account?.bankCode)?.name;
   return (
     <section className="space-y-4 rounded-xl border border-[#dce6dc] bg-white p-5">
       <div>
@@ -138,7 +174,7 @@ export function WalletDashboard() {
         <div className="rounded-lg bg-[#f6f8f4] p-4 text-sm">
           <p className="font-bold">{account.accountName || "Verified account"}</p>
           <p className="mt-1 text-xs text-[#718078]">
-            Bank code {account.bankCode} · ending {account.accountNumberLast4}
+            {payoutBankName || "Verified bank account"} · ending {account.accountNumberLast4}
           </p>
           <button
             type="button"
@@ -149,16 +185,44 @@ export function WalletDashboard() {
           </button>
         </div>
       ) : (
-        <form onSubmit={submitAccount} className="grid gap-3 sm:grid-cols-3">
+        <form onSubmit={submitAccount} className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold">
-            Bank code
+            Search banks
             <input
-              value={bankCode}
-              onChange={(event) => setBankCode(event.target.value)}
-              inputMode="numeric"
-              required
+              type="search"
+              name="bankSearch"
+              value={bankSearch}
+              onChange={(event) => {
+                setBankSearch(event.target.value);
+                setBankCode("");
+              }}
+              placeholder="Type a bank name"
+              autoComplete="off"
               className="mt-1 w-full rounded-md border border-[#dce6dc] p-3"
             />
+          </label>
+          <label className="text-xs font-semibold">
+            Bank
+            <select
+              name="bank"
+              value={bankCode}
+              onChange={(event) => setBankCode(event.target.value)}
+              required
+              disabled={banksLoading || !!banksError || banks.length === 0}
+              className="mt-1 w-full rounded-md border border-[#dce6dc] bg-white p-3 disabled:opacity-50"
+            >
+              <option value="">Select a bank</option>
+              {filteredBanks.map((bank) => (
+                <option key={bank.code} value={bank.code}>
+                  {bank.name}
+                </option>
+              ))}
+            </select>
+            {!banksLoading && !banksError && filteredBanks.length === 0 && (
+              <span className="mt-1 block font-normal text-[#718078]">
+                No banks match that search.
+              </span>
+            )}
           </label>
           <label className="text-xs font-semibold">
             Account number
@@ -172,12 +236,17 @@ export function WalletDashboard() {
             />
           </label>
           <button
-            disabled={busy}
+            disabled={busy || banksLoading || !!banksError || !bankCode}
             className="self-end rounded-md bg-[#173c2b] px-4 py-3 text-xs font-bold text-white disabled:opacity-50"
           >
-            {busy ? "Verifying…" : "Verify bank"}
+            {busy ? "Verifying…" : banksLoading ? "Loading banks…" : "Verify bank"}
           </button>
         </form>
+      )}
+      {banksError && (
+        <p role="alert" className="rounded-lg bg-[#fff3ed] p-3 text-xs text-[#a33b1f]">
+          Could not load banks: {banksError}
+        </p>
       )}
       {account && (
         <form onSubmit={withdraw} className="flex flex-wrap items-end gap-3">

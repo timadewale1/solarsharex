@@ -1,9 +1,11 @@
-import { chromium, type BrowserContext } from "playwright";
+import chromium from "@sparticuz/chromium";
+import { chromium as playwrightChromium, type BrowserContext } from "playwright-core";
 import { NextResponse } from "next/server";
 import { parseBaanoolDeviceText } from "@/lib/iot/baanool-parser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 type BaanoolSession = {
   context: BrowserContext;
@@ -53,7 +55,14 @@ async function getSession() {
     throw new Error("BAANOO portal test credentials are not configured.");
   }
 
-  const browser = await chromium.launch({ headless: true });
+  const browser =
+    process.env.VERCEL === "1" || process.platform === "linux"
+      ? await playwrightChromium.launch({
+          args: chromium.args,
+          executablePath: await chromium.executablePath(),
+          headless: true,
+        })
+      : await playwrightChromium.launch({ headless: true });
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto("https://www.baanooliot.com/login", {

@@ -124,6 +124,10 @@ export async function initializeInvoicePayment(paymentId: string) {
     reference: string;
   };
 }
+export async function getPayoutBanks() {
+  const fn = httpsCallable(getFirebaseFunctions(), "getPayoutBanks");
+  return (await fn()).data as Array<{ name: string; code: string }>;
+}
 export async function savePayoutAccount(input: { bankCode: string; accountNumber: string }) {
   const fn = httpsCallable(getFirebaseFunctions(), "savePayoutAccount");
   return (await fn(input)).data as {
@@ -131,6 +135,7 @@ export async function savePayoutAccount(input: { bankCode: string; accountNumber
     accountName: string;
     accountNumberLast4: string;
     bankCode: string;
+    bankName: string;
   };
 }
 export async function requestWalletWithdrawal(amountKobo: number) {
