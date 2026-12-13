@@ -1,0 +1,22 @@
+{
+  "name": "solarsharex-functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "@types/pdfkit": "^0.17.6",
+    "firebase-admin": "^13.0.1",
+    "firebase-functions": "^6.1.0",
+    "pdfkit": "^0.20.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

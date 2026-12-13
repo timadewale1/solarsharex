@@ -1,0 +1,26 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function privileged() { return signedIn() && request.auth.token.role in ['operations', 'admin']; }
+    match /assignmentAgreements/{agreementId}/{fileName} {
+      allow read: if signedIn() && (privileged() ||
+        request.auth.uid == firestore.get(/databases/(default)/documents/assignmentAgreements/$(agreementId)).data.ownerId ||
+        request.auth.uid == firestore.get(/databases/(default)/documents/assignmentAgreements/$(agreementId)).data.operatorId);
+      allow write: if false;
+    }
+    match /onboarding/{userId}/{fileName} {
+      allow read: if signedIn() && (request.auth.uid == userId || privileged());
+      allow write: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+    match /equipment/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
