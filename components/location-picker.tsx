@@ -37,6 +37,7 @@ export function LocationPicker({
         <label className="flex-1 text-xs font-bold">
           {label}
           <input
+            required
             value={current.label}
             onChange={(e) => update({ ...current, label: e.target.value })}
             className="mt-2 w-full rounded-lg border border-[#dce6dc] p-3 text-sm font-normal"
@@ -85,7 +86,8 @@ export function LocationPicker({
         </p>
       )}
       <p className="mt-3 text-[10px] text-[#718078]">
-        The address is filled automatically when the map can identify the selected point.
+        Type an address to continue. If you choose a point on the map, confirm that location before
+        submitting.
       </p>
     </div>
   );

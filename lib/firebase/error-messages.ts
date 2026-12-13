@@ -87,7 +87,11 @@ export function mapFirebaseErrorMessage(error: unknown, context: FirebaseErrorCo
     ) {
       return "Please upload a JPG, PNG, or PDF file for verification.";
     }
-    if (code.includes("file-too-large") || code.includes("quota-exceeded") || code.includes("too-large")) {
+    if (
+      code.includes("file-too-large") ||
+      code.includes("quota-exceeded") ||
+      code.includes("too-large")
+    ) {
       return "One file is too large. Please keep each upload under 10 MB.";
     }
     return "We could not upload one of the verification files. Please review the file and try again.";
@@ -101,12 +105,17 @@ export function mapFirebaseErrorMessage(error: unknown, context: FirebaseErrorCo
       return "Your account is not allowed to submit onboarding details. Please sign in with the correct role.";
     }
     if (code.includes("invalid-argument") || code.includes("failed-precondition")) {
+      if (message) return message;
       return "Please check all required details and files before submitting your verification.";
     }
     if (code.includes("internal") || code.includes("system") || code.includes("server")) {
       return "We’re having a temporary system issue on our side. Please try again in a few minutes.";
     }
-    if (code.includes("network-request-failed") || code.includes("network") || code.includes("fetch")) {
+    if (
+      code.includes("network-request-failed") ||
+      code.includes("network") ||
+      code.includes("fetch")
+    ) {
       return "We could not reach the verification service. Please try again in a moment.";
     }
     if (code.includes("internal") || code.includes("system") || code.includes("server")) {
@@ -118,7 +127,10 @@ export function mapFirebaseErrorMessage(error: unknown, context: FirebaseErrorCo
     if (code.includes("internal") || code.includes("system") || code.includes("server")) {
       return "We’re having a temporary system issue on our side. Please try again in a few minutes.";
     }
-    if (message.toLowerCase().includes("sign in is required") || message.toLowerCase().includes("unauthenticated")) {
+    if (
+      message.toLowerCase().includes("sign in is required") ||
+      message.toLowerCase().includes("unauthenticated")
+    ) {
       return "Your session has expired. Please sign in again and resubmit your details.";
     }
     return "We could not submit your verification details. Please review the required information and files, then try again.";

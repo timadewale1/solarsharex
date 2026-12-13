@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getStorage } from "firebase-admin/storage";
 import { defineSecret } from "firebase-functions/params";
@@ -10,8 +10,10 @@ import * as logger from "firebase-functions/logger";
 import PDFDocument from "pdfkit";
 import {
   buildEquipmentTelemetryNotification,
+  calculateWorkSessionDurationSeconds,
   getChangedTelemetryFields,
   getTelemetryNotificationDocumentId,
+  getWorkSessionTransition,
 } from "./iot-telemetry";
 import { validateEquipmentRateNgn } from "./finance/calculations";
 import {
@@ -1965,13 +1967,13 @@ export const refreshBaanoolEquipmentTelemetry = onCall(
       telemetry.powerState === "on" || telemetry.powerState === "off"
         ? telemetry.powerState
         : "unknown";
-    const previousPowerState = equipment.iotTelemetry?.powerState ?? "unknown";
+    const observedAt = new Date();
+    const observedTimestamp = Timestamp.fromDate(observedAt);
     const nowAddress =
       typeof telemetry.locationAddress === "string" && telemetry.locationAddress.trim()
         ? `${telemetry.locationAddress.trim()} (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`
         : `IoT location (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`;
-
-    await ref.update({
+    const equipmentUpdates = {
       latitude,
       longitude,
       location: nowAddress,
@@ -1988,70 +1990,91 @@ export const refreshBaanoolEquipmentTelemetry = onCall(
         acc: text(telemetry.acc, "ACC state", 80, true) ?? null,
         gsmSignal: text(telemetry.gsmSignal, "GSM signal", 40, true) ?? null,
         reportedAt: typeof telemetry.reportedAt === "string" ? telemetry.reportedAt : null,
-        observedAt: new Date().toISOString(),
+        observedAt: observedAt.toISOString(),
         source: "BAANOO IoT portal",
       },
       updatedAt: FieldValue.serverTimestamp(),
-    });
-    if (previousPowerState !== nextPowerState && nextPowerState !== "unknown") {
-      const openLogs = await ref.collection("workLogs").where("endedAt", "==", null).get();
-      if (nextPowerState === "off") {
-        const batch = db.batch();
-        for (const openLog of openLogs.docs) {
-          const startedAt = openLog.data().startedAt?.toMillis?.() ?? Date.now();
-          batch.update(openLog.ref, {
-            endedAt: FieldValue.serverTimestamp(),
+    };
+
+    await db.runTransaction(async (transaction) => {
+      const currentSnapshot = await transaction.get(ref);
+      if (!currentSnapshot.exists || currentSnapshot.data()?.ownerId !== auth.uid)
+        throw new HttpsError("permission-denied", "This equipment is not owned by your account.");
+
+      const previousPowerState = currentSnapshot.data()?.iotTelemetry?.powerState ?? "unknown";
+      const transition = getWorkSessionTransition(previousPowerState, nextPowerState);
+      const openLogs = transition
+        ? await transaction.get(ref.collection("workLogs").where("endedAt", "==", null))
+        : null;
+      const activeRequests =
+        transition === "start"
+          ? await transaction.get(
+              db.collection("serviceRequests").where("equipmentId", "==", equipmentId),
+            )
+          : null;
+
+      transaction.update(ref, equipmentUpdates);
+      if (!transition || !openLogs) return;
+
+      for (const openLog of openLogs.docs) {
+        const startedAt = openLog.data().startedAt as Timestamp | undefined;
+        const startedAtMs = startedAt?.toMillis?.() ?? observedAt.getTime();
+        const durationSeconds = calculateWorkSessionDurationSeconds(
+          startedAtMs,
+          observedAt.getTime(),
+        );
+        if (transition === "stop" || transition === "start") {
+          transaction.update(openLog.ref, {
+            endedAt: observedTimestamp,
             endLocation: nowAddress,
             endLatitude: latitude,
             endLongitude: longitude,
-            durationMinutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)),
+            durationSeconds,
+            durationMinutes: Math.ceil(durationSeconds / 60),
             updatedAt: FieldValue.serverTimestamp(),
           });
         }
-        await batch.commit();
-      } else {
-        const activeRequests = await db
-          .collection("serviceRequests")
-          .where("equipmentId", "==", equipmentId)
-          .get();
-        const activeRequest = activeRequests.docs
-          .map(
-            (item) => ({ id: item.id, ...item.data() }) as Record<string, unknown> & { id: string },
-          )
-          .find((item) =>
-            ["confirmed", "en_route", "in_progress", "operator_assigned"].includes(
-              String(item.status),
-            ),
-          );
-        const logRef = ref.collection("workLogs").doc();
-        await logRef.create({
-          logId: logRef.id,
-          equipmentId,
-          ownerId: auth.uid,
-          startedAt: FieldValue.serverTimestamp(),
-          endedAt: null,
-          startLocation: nowAddress,
-          startLatitude: latitude,
-          startLongitude: longitude,
-          durationMinutes: null,
-          requestId: activeRequest?.id ?? null,
-          operatorId:
-            typeof activeRequest?.assignedOperatorId === "string"
-              ? activeRequest.assignedOperatorId
-              : null,
-          operatorName:
-            typeof activeRequest?.assignedOperatorName === "string"
-              ? activeRequest.assignedOperatorName
-              : null,
-          serviceType:
-            typeof activeRequest?.serviceType === "string" ? activeRequest.serviceType : null,
-          workLocation: typeof activeRequest?.location === "string" ? activeRequest.location : null,
-          isJobSession: Boolean(activeRequest),
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        });
       }
-    }
+
+      if (transition !== "start") return;
+      const activeRequest = (activeRequests?.docs ?? [])
+        .map(
+          (item) => ({ id: item.id, ...item.data() }) as Record<string, unknown> & { id: string },
+        )
+        .find((item) =>
+          ["confirmed", "en_route", "in_progress", "operator_assigned"].includes(
+            String(item.status),
+          ),
+        );
+      const logRef = ref.collection("workLogs").doc();
+      transaction.create(logRef, {
+        logId: logRef.id,
+        equipmentId,
+        ownerId: auth.uid,
+        startedAt: observedTimestamp,
+        endedAt: null,
+        startLocation: nowAddress,
+        startLatitude: latitude,
+        startLongitude: longitude,
+        durationSeconds: null,
+        durationMinutes: null,
+        requestId: activeRequest?.id ?? null,
+        operatorId:
+          typeof activeRequest?.assignedOperatorId === "string"
+            ? activeRequest.assignedOperatorId
+            : null,
+        operatorName:
+          typeof activeRequest?.assignedOperatorName === "string"
+            ? activeRequest.assignedOperatorName
+            : null,
+        serviceType:
+          typeof activeRequest?.serviceType === "string" ? activeRequest.serviceType : null,
+        workLocation: typeof activeRequest?.location === "string" ? activeRequest.location : null,
+        isJobSession: Boolean(activeRequest),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
     return { equipmentId, refreshed: true };
   },
 );
@@ -2505,44 +2528,52 @@ export const submitOnboarding = onCall({ region: "us-central1" }, async (request
   const existingSnapshot = await profileRef.get();
   if (existingSnapshot.exists) {
     const existing = existingSnapshot.data()!;
-    const feedbackFields = existing.verificationFeedback?.fields;
-    const requestedFields = new Set(
-      feedbackFields && typeof feedbackFields === "object" ? Object.keys(feedbackFields) : [],
+    const hasExistingSubmission = Boolean(
+      existing.role ||
+      existing.verificationStatus ||
+      existing.onboardingStatus ||
+      existing.submittedAt,
     );
-    const canResubmit =
-      (existing.verificationStatus === "rejected" ||
-        existing.onboardingStatus === "needs_resubmission") &&
-      requestedFields.size > 0;
-    if (!canResubmit)
-      throw new HttpsError(
-        "failed-precondition",
-        "Verification details can only be changed when an admin requests corrections.",
+    if (hasExistingSubmission) {
+      const feedbackFields = existing.verificationFeedback?.fields;
+      const requestedFields = new Set(
+        feedbackFields && typeof feedbackFields === "object" ? Object.keys(feedbackFields) : [],
       );
-    if (existing.role && existing.role !== role)
-      throw new HttpsError("permission-denied", "Your account role cannot be changed here.");
-
-    const submittedFields: Array<[string, string, string | undefined]> = [
-      ["fullName", "fullName", fullName],
-      ["phone", "phone", phone],
-      ["address", "address", address],
-      ["governmentIdType", "governmentIdType", governmentIdType],
-      ["governmentIdNumber", "governmentIdNumber", governmentIdNumber],
-      ["governmentIdFile", "governmentIdUrl", governmentIdUrl],
-      ["proofOfAddress", "proofOfAddressUrl", proofOfAddressUrl],
-      ["profileImage", "profileImageUrl", profileImageUrl],
-    ];
-    for (const [reviewField, profileField, submittedValue] of submittedFields) {
-      if (requestedFields.has(reviewField)) {
-        if (submittedValue === undefined || existing[profileField] === submittedValue)
-          throw new HttpsError(
-            "failed-precondition",
-            `Update the requested ${reviewField} field before resubmitting.`,
-          );
-      } else if (submittedValue !== undefined && existing[profileField] !== submittedValue) {
+      const canResubmit =
+        (existing.verificationStatus === "rejected" ||
+          existing.onboardingStatus === "needs_resubmission") &&
+        requestedFields.size > 0;
+      if (!canResubmit)
         throw new HttpsError(
-          "permission-denied",
-          "An admin must request a correction before this verification field can change.",
+          "failed-precondition",
+          "Verification details can only be changed when an admin requests corrections.",
         );
+      if (existing.role && existing.role !== role)
+        throw new HttpsError("permission-denied", "Your account role cannot be changed here.");
+
+      const submittedFields: Array<[string, string, string | undefined]> = [
+        ["fullName", "fullName", fullName],
+        ["phone", "phone", phone],
+        ["address", "address", address],
+        ["governmentIdType", "governmentIdType", governmentIdType],
+        ["governmentIdNumber", "governmentIdNumber", governmentIdNumber],
+        ["governmentIdFile", "governmentIdUrl", governmentIdUrl],
+        ["proofOfAddress", "proofOfAddressUrl", proofOfAddressUrl],
+        ["profileImage", "profileImageUrl", profileImageUrl],
+      ];
+      for (const [reviewField, profileField, submittedValue] of submittedFields) {
+        if (requestedFields.has(reviewField)) {
+          if (submittedValue === undefined || existing[profileField] === submittedValue)
+            throw new HttpsError(
+              "failed-precondition",
+              `Update the requested ${reviewField} field before resubmitting.`,
+            );
+        } else if (submittedValue !== undefined && existing[profileField] !== submittedValue) {
+          throw new HttpsError(
+            "permission-denied",
+            "An admin must request a correction before this verification field can change.",
+          );
+        }
       }
     }
   }

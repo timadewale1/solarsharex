@@ -20,12 +20,35 @@ function displayTime(value: any) {
   const date = value?.toDate?.();
   return date ? date.toLocaleString() : "Pending";
 }
-function durationLabel(minutes: number | null | undefined) {
-  if (!minutes) return "Running";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
+function timestampMilliseconds(value: any): number | undefined {
+  const milliseconds =
+    typeof value?.toMillis === "function"
+      ? value.toMillis()
+      : value instanceof Date
+        ? value.getTime()
+        : typeof value === "number"
+          ? value
+          : undefined;
+  return typeof milliseconds === "number" && Number.isFinite(milliseconds)
+    ? milliseconds
+    : undefined;
+}
+function runtimeSeconds(log: Record<string, any>, now: number) {
+  if (log.endedAt) {
+    if (typeof log.durationSeconds === "number") return log.durationSeconds;
+    if (typeof log.durationMinutes === "number") return log.durationMinutes * 60;
+  }
+  const startedAt = timestampMilliseconds(log.startedAt);
+  return startedAt === undefined ? undefined : Math.max(0, Math.floor((now - startedAt) / 1000));
+}
+function durationLabel(seconds: number | undefined) {
+  if (seconds === undefined) return "Runtime pending";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  if (hours) return `${hours} hr ${minutes} min ${remainder} sec`;
+  if (minutes) return `${minutes} min ${remainder} sec`;
+  return `${remainder} sec`;
 }
 export default function LiveEquipmentDetails() {
   const { equipmentId } = useParams<{ equipmentId: string }>();
@@ -38,6 +61,10 @@ export default function LiveEquipmentDetails() {
   const [showMap, setShowMap] = useState(false);
   const [workLogs, setWorkLogs] = useState<any[]>([]);
   const [selectedLog, setSelectedLog] = useState<any | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const currentSelectedLog = selectedLog
+    ? (workLogs.find((log) => log.id === selectedLog.id) ?? selectedLog)
+    : null;
   async function refreshIoT() {
     if (!item?.iotDeviceName) return;
     setRefreshing(true);
@@ -111,6 +138,12 @@ export default function LiveEquipmentDetails() {
       setPriceBusy(false);
     }
   }
+  useEffect(() => {
+    if (!workLogs.some((log) => !log.endedAt)) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [workLogs]);
+
   useEffect(() => {
     if (!equipmentId) return;
     const stopEquipment = onSnapshot(doc(getFirebaseFirestore(), "equipment", equipmentId), (s) => {
@@ -258,7 +291,8 @@ export default function LiveEquipmentDetails() {
                   <div>
                     <h3 className="font-extrabold">Work log</h3>
                     <p className="mt-1 text-xs text-[#718078]">
-                      Equipment power sessions and linked jobs.
+                      Separate power sessions with start location and elapsed runtime. Times begin
+                      when the signed-in workspace observes each power change.
                     </p>
                   </div>
                   <span className="rounded-full bg-[#eef5ed] px-2 py-1 text-[10px] font-bold text-[#28743b]">
@@ -280,7 +314,10 @@ export default function LiveEquipmentDetails() {
                         </p>
                       </div>
                       <div className="text-left sm:text-right">
-                        <p className="text-xs font-bold">{durationLabel(log.durationMinutes)}</p>
+                        <p className="text-xs font-bold">
+                          {!log.endedAt && "Running · "}
+                          {durationLabel(runtimeSeconds(log, clock))}
+                        </p>
                         <p className="mt-1 text-[10px] text-[#718078]">
                           {log.isJobSession ? log.serviceType || "Linked job" : "Not for a job"}
                         </p>
@@ -297,7 +334,7 @@ export default function LiveEquipmentDetails() {
             </div>
           </section>
         )}
-        {selectedLog && (
+        {currentSelectedLog && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#10281e]/40 p-4"
             role="dialog"
@@ -317,17 +354,24 @@ export default function LiveEquipmentDetails() {
               </div>
               <dl className="mt-5 grid gap-3 sm:grid-cols-2">
                 {[
-                  ["Turned on", displayTime(selectedLog.startedAt)],
+                  ["Turned on", displayTime(currentSelectedLog.startedAt)],
                   [
                     "Turned off",
-                    selectedLog.endedAt ? displayTime(selectedLog.endedAt) : "Still running",
+                    currentSelectedLog.endedAt
+                      ? displayTime(currentSelectedLog.endedAt)
+                      : "Still running",
                   ],
-                  ["Duration", durationLabel(selectedLog.durationMinutes)],
-                  ["Start location", selectedLog.startLocation || "Pending"],
-                  ["End location", selectedLog.endLocation || "Pending"],
-                  ["Operator", selectedLog.operatorName || selectedLog.operatorId || "Not linked"],
-                  ["Work type", selectedLog.serviceType || "Not linked"],
-                  ["Job location", selectedLog.workLocation || "Not linked"],
+                  ["Runtime", durationLabel(runtimeSeconds(currentSelectedLog, clock))],
+                  ["Start location", currentSelectedLog.startLocation || "Pending"],
+                  ["End location", currentSelectedLog.endLocation || "Pending"],
+                  [
+                    "Operator",
+                    currentSelectedLog.operatorName ||
+                      currentSelectedLog.operatorId ||
+                      "Not linked",
+                  ],
+                  ["Work type", currentSelectedLog.serviceType || "Not linked"],
+                  ["Job location", currentSelectedLog.workLocation || "Not linked"],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-lg bg-[#f1f7ef] p-4">
                     <dt className="text-[10px] uppercase text-[#718078]">{label}</dt>
@@ -335,7 +379,7 @@ export default function LiveEquipmentDetails() {
                   </div>
                 ))}
               </dl>
-              {!selectedLog.isJobSession && (
+              {!currentSelectedLog.isJobSession && (
                 <p className="mt-4 rounded-lg bg-[#fff5df] p-3 text-xs font-semibold text-[#8f641a]">
                   This equipment session was not for a scheduled job.
                 </p>

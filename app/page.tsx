@@ -6,13 +6,10 @@ import {
   Building2,
   ClipboardList,
   Cog,
-  Droplets,
   Leaf,
   MapPin,
   Sprout,
   Sun,
-  Truck,
-  Wheat,
 } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -25,22 +22,30 @@ const services = [
   {
     name: "Irrigation",
     description: "Arrange pumping services for the field that needs water.",
-    icon: Droplets,
+    image:
+      "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=85",
+    imageAlt: "Green fields prepared for irrigation",
   },
   {
     name: "Threshing",
     description: "Coordinate equipment and operators when grain is ready.",
-    icon: Wheat,
+    image:
+      "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=85",
+    imageAlt: "Harvested grain ready for threshing",
   },
   {
     name: "Milling",
     description: "Keep processing plans and the people involved in view.",
-    icon: Cog,
+    image:
+      "https://images.unsplash.com/photo-1605000797499-95a51c5269ae?auto=format&fit=crop&w=900&q=85",
+    imageAlt: "Freshly harvested farm produce ready for processing",
   },
   {
     name: "Haulage",
     description: "Organize transport for produce and farm materials.",
-    icon: Truck,
+    image:
+      "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=85",
+    imageAlt: "Produce loaded for delivery from the farm",
   },
 ];
 
@@ -159,17 +164,13 @@ export default function Home() {
         />
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:px-12 lg:py-[76px]">
           <div className="relative z-10">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#cbd8c3] bg-white/70 px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#376346] sm:text-[11px]">
-              <span className="h-2 w-2 rounded-full bg-[#85a94b]" />
-              Farm services, connected
-            </p>
-            <h1 className="mt-6 max-w-2xl text-[2.65rem] font-semibold leading-[1.06] tracking-[-0.055em] text-[#15372b] sm:text-6xl lg:text-[4.35rem]">
+            <h1 className="max-w-2xl text-[2.65rem] font-semibold leading-[1.06] tracking-[-0.055em] text-[#15372b] sm:text-6xl lg:text-[4.35rem]">
               Keep farm work moving with the right people and equipment.
             </h1>
             <p className="mt-6 max-w-xl text-[15px] leading-7 text-[#52675a] sm:text-base sm:leading-8">
-              SolarShareX connects farmers and booking agents with equipment owners and operators
-              for irrigation, threshing, milling and haulage. Requests and job updates have a shared
-              place from the first need through completed work.
+              SolarShareX brings farmers and booking agents together with equipment owners and
+              operators for irrigation, threshing, milling and haulage. From the first request to
+              the completed job, everyone can follow the details, equipment decisions and progress.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
@@ -250,24 +251,28 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {services.map((service) => {
-              const Icon = service.icon;
-              return (
-                <article
-                  key={service.name}
-                  className="group rounded-2xl border border-[#e2e5d9] bg-white p-5 transition-all hover:-translate-y-1 hover:border-[#c7d4be] hover:shadow-[0_14px_38px_rgba(23,53,42,0.08)] motion-reduce:transform-none motion-reduce:transition-none sm:p-6"
-                >
-                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#edf2e8] text-[#35634a] transition-colors group-hover:bg-[#dfeacc]">
-                    <Icon aria-hidden="true" size={21} strokeWidth={1.8} />
-                  </span>
-                  <h3 className="mt-5 text-base font-bold tracking-[-0.02em] text-[#203e30]">
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {services.map((service) => (
+              <article
+                key={service.name}
+                className="group overflow-hidden rounded-2xl border border-[#e2e5d9] bg-white transition-all hover:-translate-y-1 hover:border-[#c7d4be] hover:shadow-[0_14px_38px_rgba(23,53,42,0.1)] motion-reduce:transform-none motion-reduce:transition-none"
+              >
+                <div className="relative aspect-[4/3] overflow-hidden bg-[#e6ebdf]">
+                  <img
+                    src={service.image}
+                    alt={service.imageAlt}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#102c21]/55 via-transparent to-transparent" />
+                  <h3 className="absolute bottom-4 left-5 text-xl font-extrabold tracking-[-0.03em] text-white drop-shadow sm:text-2xl">
                     {service.name}
                   </h3>
-                  <p className="mt-2 text-sm leading-6 text-[#68766b]">{service.description}</p>
-                </article>
-              );
-            })}
+                </div>
+                <p className="p-5 text-sm leading-6 text-[#68766b]">{service.description}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -329,19 +334,16 @@ export default function Home() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-[10px] font-extrabold uppercase tracking-[0.17em] text-[#d3e6ab] sm:text-[11px]">
               <Leaf aria-hidden="true" size={14} />
-              Sustainability in practice
+              Climate action through shared farm services
             </p>
             <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.045em] sm:text-4xl">
-              Give shared solar equipment more chances to serve.
+              Put climate action to work in the field.
             </h2>
             <p className="mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
-              SolarShareX helps connect farm-service demand with equipment owners and operators.
-              Shared access can help existing assets serve more farms. Where solar-powered equipment
-              replaces diesel-powered work, it can also reduce on-site fuel use.
-            </p>
-            <p className="mt-4 max-w-xl text-xs leading-6 text-white/55">
-              Environmental impact depends on the equipment, the job and the energy source it
-              replaces.
+              SolarShareX is building a practical path to climate action by making solar-powered
+              farm services easier to find and book. We connect farms that need essential work with
+              equipment owners and operators ready to deliver it, and help shared assets serve more
+              local farms.
             </p>
           </div>
 
@@ -350,28 +352,39 @@ export default function Home() {
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#dceab7] text-[#244b35]">
                 <Sun aria-hidden="true" size={21} strokeWidth={1.8} />
               </span>
-              <h3 className="mt-5 text-base font-bold text-white">Solar where it fits</h3>
+              <h3 className="mt-5 text-base font-bold text-white">
+                Make solar services easier to find
+              </h3>
               <p className="mt-2 text-sm leading-6 text-white/65">
-                Help farms find services that use solar-powered equipment when it is available.
+                Put solar-powered equipment in view when farms and booking agents arrange the work
+                their fields need.
               </p>
             </article>
             <article className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 sm:col-span-1 sm:mt-8 sm:p-6">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#dceab7] text-[#244b35]">
                 <Leaf aria-hidden="true" size={21} strokeWidth={1.8} />
               </span>
-              <h3 className="mt-5 text-base font-bold text-white">More value from shared assets</h3>
+              <h3 className="mt-5 text-base font-bold text-white">
+                Help shared equipment serve more farms
+              </h3>
               <p className="mt-2 text-sm leading-6 text-white/65">
-                Connect equipment owners with nearby requests so existing machines can serve
-                multiple farms.
+                Connect owners and operators with local requests, making better use of equipment
+                already available in the community.
               </p>
             </article>
-            <div className="rounded-2xl border border-[#d3e6ab]/20 bg-[#d3e6ab]/10 p-5 sm:col-span-2 sm:p-6">
-              <p className="text-sm font-bold text-[#e2efc5]">Impact depends on what changes</p>
-              <p className="mt-2 text-sm leading-6 text-white/65">
-                The environmental benefit depends on which equipment and energy source each job
-                replaces.
+            <article className="rounded-2xl border border-[#d3e6ab]/20 bg-[#d3e6ab]/10 p-5 sm:col-span-2 sm:p-6">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#dceab7] text-[#244b35]">
+                <Leaf aria-hidden="true" size={21} strokeWidth={1.8} />
+              </span>
+              <h3 className="mt-5 text-base font-bold text-white">
+                Climate action, built into everyday farm work
+              </h3>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">
+                Our focus is clear: grow access to solar-powered services, connect more farms to
+                shared equipment, and make cleaner choices part of how essential farm work gets
+                done.
               </p>
-            </div>
+            </article>
           </div>
         </div>
       </section>

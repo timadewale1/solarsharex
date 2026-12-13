@@ -1,5 +1,23 @@
 type TelemetryRecord = Record<string, unknown>;
 
+export function getWorkSessionTransition(
+  previousPowerState: unknown,
+  nextPowerState: unknown,
+): "start" | "stop" | null {
+  if (previousPowerState === nextPowerState) return null;
+  if (nextPowerState === "on") return "start";
+  if (nextPowerState === "off") return "stop";
+  return null;
+}
+
+export function calculateWorkSessionDurationSeconds(
+  startedAtMs: number,
+  endedAtMs: number,
+): number {
+  if (!Number.isFinite(startedAtMs) || !Number.isFinite(endedAtMs)) return 0;
+  return Math.max(0, Math.floor((endedAtMs - startedAtMs) / 1000));
+}
+
 export interface EquipmentTelemetryNotification {
   userIds: string[];
   title: string;

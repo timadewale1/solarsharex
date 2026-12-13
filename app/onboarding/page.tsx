@@ -140,13 +140,14 @@ export default function OnboardingPage() {
       }
 
       try {
+        const hasMapCoordinates = Boolean(location.latitude.trim() && location.longitude.trim());
         await submitOnboarding({
           role,
           fullName: accountName,
           phone: String(f.get("phone") || existingProfile?.phone || ""),
           address: location.label,
-          latitude: Number(location.latitude),
-          longitude: Number(location.longitude),
+          latitude: hasMapCoordinates ? Number(location.latitude) : undefined,
+          longitude: hasMapCoordinates ? Number(location.longitude) : undefined,
           governmentIdType: String(
             f.get("governmentIdType") || existingProfile?.governmentIdType || "",
           ),
@@ -172,14 +173,13 @@ export default function OnboardingPage() {
       setStatus("");
       setToast("Submitted. Your dashboard will show pending review until an admin approves you.");
       const inviteToken = new URLSearchParams(window.location.search).get("invite");
-      const nextPath =
-        inviteToken
-          ? `/invite/${encodeURIComponent(inviteToken)}`
-          : role === "asset_owner"
-            ? "/owner/equipment/new"
-            : role === "operator"
-              ? "/operator"
-              : "/booking";
+      const nextPath = inviteToken
+        ? `/invite/${encodeURIComponent(inviteToken)}`
+        : role === "asset_owner"
+          ? "/owner/equipment/new"
+          : role === "operator"
+            ? "/operator"
+            : "/booking";
       window.setTimeout(() => router.replace(nextPath), 1400);
     } catch (error) {
       console.error("Onboarding submission crashed", error);

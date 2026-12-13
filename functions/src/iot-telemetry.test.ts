@@ -3,6 +3,8 @@ import {
   buildEquipmentTelemetryNotification,
   getChangedTelemetryFields,
   getTelemetryNotificationDocumentId,
+  calculateWorkSessionDurationSeconds,
+  getWorkSessionTransition,
 } from "./iot-telemetry";
 
 const previous = {
@@ -14,6 +16,24 @@ const previous = {
   observedAt: "2026-12-06T09:00:00.000Z",
   reportedAt: "2026-12-06 09:00:00",
 };
+
+describe("getWorkSessionTransition", () => {
+  it("creates a distinct start and stop boundary for each observed power change", () => {
+    expect(getWorkSessionTransition("off", "on")).toBe("start");
+    expect(getWorkSessionTransition("on", "off")).toBe("stop");
+    expect(getWorkSessionTransition("on", "on")).toBeNull();
+  });
+});
+
+describe("calculateWorkSessionDurationSeconds", () => {
+  it("keeps exact elapsed seconds instead of rounding runtime to minutes", () => {
+    expect(calculateWorkSessionDurationSeconds(1_800_000_000_000, 1_800_000_090_000)).toBe(90);
+  });
+
+  it("does not report negative runtime when timestamps are out of order", () => {
+    expect(calculateWorkSessionDurationSeconds(1_800_000_090_000, 1_800_000_000_000)).toBe(0);
+  });
+});
 
 describe("getChangedTelemetryFields", () => {
   it("reports all changed state and coordinate fields in stable order", () => {

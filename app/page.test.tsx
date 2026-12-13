@@ -31,4 +31,21 @@ describe("homepage navigation", () => {
     expect(signupLink).not.toBeNull();
     expect(signupLink?.textContent).toContain("Create an account");
   });
+
+  it("presents image-led services and climate action without the removed caveats", () => {
+    const markup = renderToStaticMarkup(<Home />);
+    const document = new DOMParser().parseFromString(markup, "text/html");
+    const services = document.querySelector("#services");
+    const impact = document.querySelector("#impact");
+    const hero = document.querySelector("main > section");
+
+    expect(hero?.textContent).not.toContain("Farm services, connected");
+    expect(hero?.textContent).not.toContain("Requests and job updates have a shared place");
+    expect(services?.querySelectorAll("article img")).toHaveLength(4);
+    expect(services?.querySelectorAll('img[alt]:not([alt=""])')).toHaveLength(4);
+    expect(impact?.textContent?.toLowerCase()).toContain("climate action");
+    expect(impact?.textContent).toContain("solar-powered");
+    expect(impact?.textContent).not.toContain("Environmental impact depends on the equipment");
+    expect(impact?.textContent).not.toContain("Impact depends on what changes");
+  });
 });
