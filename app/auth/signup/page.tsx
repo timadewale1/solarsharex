@@ -1,12 +1,22 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  updateProfile,
+} from "firebase/auth";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthFrame } from "@/components/auth-frame";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import { recordLegalConsent } from "@/lib/legal-consent";
+import {
+  buildEmailVerificationPath,
+  emailVerificationInviteKey,
+  emailVerificationRoleKey,
+  emailVerificationSentAtKey,
+} from "@/lib/email-verification";
 import type { User } from "firebase/auth";
 import Link from "next/link";
 const roles = [
@@ -53,9 +63,22 @@ export default function SignupPage() {
       }
       await updateProfile(user, { displayName: fullName });
       await recordLegalConsent();
-      router.push(
-        `/onboarding?role=${encodeURIComponent(effectiveRole)}${inviteToken ? `&invite=${encodeURIComponent(inviteToken)}` : ""}`,
-      );
+      const verificationPath = buildEmailVerificationPath(effectiveRole, inviteToken);
+      window.localStorage.setItem(emailVerificationRoleKey(user.uid), effectiveRole);
+      if (inviteToken) {
+        window.localStorage.setItem(emailVerificationInviteKey(user.uid), inviteToken);
+      } else {
+        window.localStorage.removeItem(emailVerificationInviteKey(user.uid));
+      }
+      try {
+        await sendEmailVerification(user);
+      } catch (error) {
+        console.error("Verification email could not be sent", error);
+        router.push(`${verificationPath}&sendError=1`);
+        return;
+      }
+      window.localStorage.setItem(emailVerificationSentAtKey(user.uid), String(Date.now()));
+      router.push(verificationPath);
     } catch (error) {
       console.error("Signup failed", error);
       setMsg(

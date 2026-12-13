@@ -6,6 +6,11 @@ import { doc, getDoc } from "firebase/firestore";
 import { AuthFrame } from "@/components/auth-frame";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
+import {
+  buildEmailVerificationPath,
+  emailVerificationInviteKey,
+  emailVerificationRoleKey,
+} from "@/lib/email-verification";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 export default function SigninPage() {
@@ -21,15 +26,26 @@ export default function SigninPage() {
         String(f.get("email")),
         String(f.get("password")),
       );
+      await cred.user.reload();
       const [token, snap] = await Promise.all([
         cred.user.getIdTokenResult(true),
         getDoc(doc(getFirebaseFirestore(), "users", cred.user.uid)),
       ]);
-      const role = String(token.claims.role || snap.data()?.role || "");
+      const role = String(
+        token.claims.role ||
+          snap.data()?.role ||
+          window.localStorage.getItem(emailVerificationRoleKey(cred.user.uid)) ||
+          "",
+      );
       const inviteToken =
         typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search).get("invite")
+          ? new URLSearchParams(window.location.search).get("invite") ||
+            window.localStorage.getItem(emailVerificationInviteKey(cred.user.uid))
           : null;
+      if (!cred.user.emailVerified) {
+        router.push(buildEmailVerificationPath(role, inviteToken));
+        return;
+      }
       window.localStorage.setItem(
         "solarsharex_session_expires_at",
         String(Date.now() + 12 * 60 * 60 * 1000),

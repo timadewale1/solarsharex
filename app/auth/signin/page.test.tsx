@@ -1,0 +1,80 @@
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  signInWithEmailAndPassword: vi.fn(),
+  getDoc: vi.fn(),
+  replace: vi.fn(),
+  push: vi.fn(),
+}));
+
+const storage = {
+  getItem: vi.fn(() => null),
+  setItem: vi.fn(),
+  removeItem: vi.fn(),
+};
+
+vi.mock("firebase/auth", () => ({
+  signInWithEmailAndPassword: mocks.signInWithEmailAndPassword,
+}));
+
+vi.mock("firebase/firestore", () => ({
+  doc: vi.fn(),
+  getDoc: mocks.getDoc,
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
+}));
+
+vi.mock("@/lib/firebase/client", () => ({
+  getFirebaseAuth: () => ({}),
+  getFirebaseFirestore: () => ({}),
+}));
+
+vi.mock("@/components/auth-frame", () => ({
+  AuthFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+import SigninPage from "./page";
+
+describe("SigninPage email verification", () => {
+  beforeEach(() => {
+    mocks.signInWithEmailAndPassword.mockReset();
+    mocks.getDoc.mockReset();
+    mocks.push.mockReset();
+    mocks.replace.mockReset();
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  });
+
+  it("routes an unverified account to verification before opening the workspace", async () => {
+    const user = {
+      uid: "operator-1",
+      emailVerified: false,
+      reload: vi.fn().mockResolvedValue(undefined),
+      getIdTokenResult: vi.fn().mockResolvedValue({ claims: { role: "operator" } }),
+    };
+    mocks.signInWithEmailAndPassword.mockResolvedValue({ user });
+    mocks.getDoc.mockResolvedValue({ data: () => ({ role: "operator" }) });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => root.render(<SigninPage />));
+    const form = container.querySelector("form")!;
+    (container.querySelector('input[name="email"]') as HTMLInputElement).value =
+      "operator@example.com";
+    (container.querySelector('input[name="password"]') as HTMLInputElement).value = "password1";
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(user.reload).toHaveBeenCalledOnce();
+    expect(mocks.push).toHaveBeenCalledWith("/auth/verify-email?role=operator");
+
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+});

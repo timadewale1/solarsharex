@@ -3,16 +3,21 @@ import Link from "next/link";
 export function AuthFrame({
   children,
   mode = "signup",
-}: Readonly<{ children: React.ReactNode; mode?: "signup" | "signin" | "onboarding" }>) {
+}: Readonly<{
+  children: React.ReactNode;
+  mode?: "signup" | "signin" | "onboarding" | "verification";
+}>) {
   const copy =
     mode === "signin"
       ? ["Welcome back", "Pick up where your farm left off."]
-      : mode === "onboarding"
-        ? ["Make it yours", "Tell us how you’ll use the network."]
-        : [
-            "Create your SolarShareX account",
-            "Access reliable services and keep every job moving.",
-          ];
+      : mode === "verification"
+        ? ["Verify your email", "One final step before setting up your account."]
+        : mode === "onboarding"
+          ? ["Make it yours", "Tell us how you’ll use the network."]
+          : [
+              "Create your SolarShareX account",
+              "Access reliable services and keep every job moving.",
+            ];
   return (
     <main className="min-h-screen bg-[#e9eee9] px-4 py-5 font-[Montserrat,Arial,sans-serif] sm:px-8 sm:py-10">
       <div className="mx-auto grid min-h-[680px] max-w-6xl overflow-hidden rounded-[26px] bg-[#f7f2e9] shadow-[0_25px_70px_rgba(16,37,29,.14)] lg:grid-cols-[.92fr_1.08fr]">
@@ -38,8 +43,13 @@ export function AuthFrame({
           </div>
           <p className="text-xs text-[#7a867d]">
             © 2026 SolarShareX ·{" "}
-            <Link href={mode === "onboarding" ? "/auth/signin" : "/"} className="underline">
-              {mode === "onboarding" ? "Back to sign in" : "Back to home"}
+            <Link
+              href={mode === "onboarding" || mode === "verification" ? "/auth/signin" : "/"}
+              className="underline"
+            >
+              {mode === "onboarding" || mode === "verification"
+                ? "Back to sign in"
+                : "Back to home"}
             </Link>
           </p>
         </section>
