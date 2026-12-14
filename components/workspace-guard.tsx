@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { firebaseIsConfigured, getFirebaseAuth } from "@/lib/firebase/client";
 import { getFirebaseUserRole } from "@/lib/firebase/user-role";
+import { getNonAdminWorkspacePath, getWorkspacePath } from "@/lib/firebase/workspace-path";
 import { AdminWorkspaceGate } from "@/components/admin-workspace-gate";
 
 type GuardState = {
@@ -19,25 +20,17 @@ function getRequiredRole(path: string) {
   return undefined;
 }
 
-function getWorkspacePath(role: string | undefined) {
-  if (role === "asset_owner") return "/owner";
-  if (role === "operator") return "/operator";
-  if (role === "booking_agent") return "/booking";
-  if (role && ["admin", "operations", "superadmin"].includes(role)) return "/admin";
-  return "/onboarding";
-}
-
 export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
+  const isAdminLogin = path === "/admin/login";
+  const isAdminPath = /^\/admin(\/|$)/.test(path) && !isAdminLogin;
   const requiresAuth =
-    /^\/(owner|operator|booking|admin)(\/|$)/.test(path) ||
+    (!isAdminLogin && /^\/(owner|operator|booking|admin)(\/|$)/.test(path)) ||
     path === "/onboarding" ||
     path === "/notifications";
   const expectedRole = getRequiredRole(path);
-  const scope = requiresAuth
-    ? (expectedRole ?? (/^\/admin(\/|$)/.test(path) ? "admin" : "auth"))
-    : null;
+  const scope = requiresAuth ? (expectedRole ?? (isAdminPath ? "admin" : "auth")) : null;
   const [guardState, setGuardState] = useState<GuardState>({
     scope: null,
     status: "checking",
@@ -63,7 +56,38 @@ export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
       setGuardState({ scope, status: "checking" });
       if (!user) {
         setGuardState({ scope, status: "unauthenticated" });
-        router.replace("/auth/signin");
+        router.replace(isAdminPath ? "/admin/login" : "/auth/signin");
+        return;
+      }
+
+      if (isAdminPath) {
+        void user
+          .getIdTokenResult()
+          .then(({ claims }) => {
+            if (!active || currentEvent !== authEvent) return;
+            const role = typeof claims.role === "string" ? claims.role : undefined;
+            if (role && ["admin", "operations", "superadmin"].includes(role)) {
+              setGuardState({ scope, status: "authenticated" });
+              return;
+            }
+
+            void getFirebaseUserRole(user)
+              .then((profileRole) => {
+                if (!active || currentEvent !== authEvent) return;
+                setGuardState({ scope, status: "redirecting" });
+                router.replace(getNonAdminWorkspacePath(role ?? profileRole));
+              })
+              .catch((error: unknown) => {
+                if (!active || currentEvent !== authEvent) return;
+                console.error("Could not verify workspace role", error);
+                setGuardState({ scope, status: "error" });
+              });
+          })
+          .catch((error: unknown) => {
+            if (!active || currentEvent !== authEvent) return;
+            console.error("Could not verify workspace role", error);
+            setGuardState({ scope, status: "error" });
+          });
         return;
       }
 
@@ -118,6 +142,6 @@ export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
     }
     if (guardState.status !== "authenticated") return null;
   }
-  if (/^\/admin(\/|$)/.test(path)) return <AdminWorkspaceGate>{children}</AdminWorkspaceGate>;
+  if (isAdminPath) return <AdminWorkspaceGate>{children}</AdminWorkspaceGate>;
   return <>{children}</>;
 }

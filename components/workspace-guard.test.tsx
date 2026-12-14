@@ -211,6 +211,124 @@ describe("WorkspaceGuard", () => {
     await act(async () => root.unmount());
   });
 
+  it("routes signed-out admin pages to the dedicated login", async () => {
+    mocks.pathname = "/admin/requests";
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () =>
+      root.render(
+        <WorkspaceGuard>
+          <p>Admin requests</p>
+        </WorkspaceGuard>,
+      ),
+    );
+    await act(async () => mocks.authCallback?.(null));
+
+    expect(container.textContent).not.toContain("Admin requests");
+    expect(mocks.replace).toHaveBeenCalledWith("/admin/login");
+
+    await act(async () => root.unmount());
+  });
+
+  it("keeps the admin shell for users with a trusted admin claim", async () => {
+    mocks.pathname = "/admin";
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () =>
+      root.render(
+        <WorkspaceGuard>
+          <p>Admin dashboard</p>
+        </WorkspaceGuard>,
+      ),
+    );
+    await act(async () =>
+      mocks.authCallback?.({
+        uid: "admin-1",
+        getIdTokenResult: vi.fn().mockResolvedValue({ claims: { role: "admin" } }),
+      }),
+    );
+
+    expect(container.textContent).toContain("Admin dashboard");
+
+    await act(async () => root.unmount());
+  });
+
+  it("routes signed-in non-admins to their own workspace", async () => {
+    mocks.pathname = "/admin";
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () =>
+      root.render(
+        <WorkspaceGuard>
+          <p>Admin dashboard</p>
+        </WorkspaceGuard>,
+      ),
+    );
+    await act(async () =>
+      mocks.authCallback?.({
+        uid: "owner-1",
+        getIdTokenResult: vi.fn().mockResolvedValue({ claims: { role: "asset_owner" } }),
+      }),
+    );
+
+    expect(container.textContent).not.toContain("Admin dashboard");
+    expect(mocks.replace).toHaveBeenCalledWith("/owner");
+
+    await act(async () => root.unmount());
+  });
+
+  it("does not grant admin access from a profile role without the token claim", async () => {
+    mocks.pathname = "/admin";
+    mocks.getDoc.mockResolvedValue({
+      exists: () => true,
+      data: () => ({ role: "admin" }),
+    });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () =>
+      root.render(
+        <WorkspaceGuard>
+          <p>Admin dashboard</p>
+        </WorkspaceGuard>,
+      ),
+    );
+    await act(async () =>
+      mocks.authCallback?.({
+        uid: "profile-admin-1",
+        getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }),
+      }),
+    );
+
+    expect(container.textContent).not.toContain("Admin dashboard");
+    expect(mocks.replace).toHaveBeenCalledWith("/onboarding");
+
+    await act(async () => root.unmount());
+  });
+
+  it("leaves the dedicated admin login route public", async () => {
+    mocks.pathname = "/admin/login";
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () =>
+      root.render(
+        <WorkspaceGuard>
+          <p>Admin login</p>
+        </WorkspaceGuard>,
+      ),
+    );
+    await act(async () => mocks.authCallback?.(null));
+
+    expect(container.textContent).toContain("Admin login");
+    expect(mocks.replace).not.toHaveBeenCalled();
+
+    await act(async () => root.unmount());
+  });
+
   it("does not render a protected shell when role lookup fails", async () => {
     mocks.getDoc.mockRejectedValue(new Error("profile unavailable"));
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

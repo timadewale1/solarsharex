@@ -94,6 +94,48 @@ describe("submitOnboarding", () => {
     );
   });
 
+  it("allows first onboarding when the existing profile contains only the matching role", async () => {
+    mocks.profileRef.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ role: "asset_owner" }),
+    });
+
+    await expect(
+      (submitOnboarding as unknown as (request: unknown) => Promise<unknown>)({
+        auth: { uid: "user-1", token: {} },
+        data: {
+          role: "asset_owner",
+          fullName: "Amina Okafor",
+          phone: "+2348000000000",
+          address: "Kano, Nigeria",
+          governmentIdType: "national_id",
+          governmentIdNumber: "ID-12345",
+        },
+      }),
+    ).resolves.toEqual({ status: "pending_review" });
+  });
+
+  it("rejects changing the selected role for an existing role-only profile", async () => {
+    mocks.profileRef.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ role: "asset_owner" }),
+    });
+
+    await expect(
+      (submitOnboarding as unknown as (request: unknown) => Promise<unknown>)({
+        auth: { uid: "user-1", token: {} },
+        data: {
+          role: "operator",
+          fullName: "Amina Okafor",
+          phone: "+2348000000000",
+          address: "Kano, Nigeria",
+          governmentIdType: "national_id",
+          governmentIdNumber: "ID-12345",
+        },
+      }),
+    ).rejects.toMatchObject({ code: "permission-denied" });
+  });
+
   it("still blocks changes to a submitted profile without requested corrections", async () => {
     mocks.profileRef.get.mockResolvedValue({
       exists: true,

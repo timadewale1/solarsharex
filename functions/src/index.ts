@@ -2583,11 +2583,10 @@ export const submitOnboarding = onCall({ region: "us-central1" }, async (request
   const existingSnapshot = await profileRef.get();
   if (existingSnapshot.exists) {
     const existing = existingSnapshot.data()!;
+    if (existing.role && existing.role !== role)
+      throw new HttpsError("permission-denied", "Your account role cannot be changed here.");
     const hasExistingSubmission = Boolean(
-      existing.role ||
-      existing.verificationStatus ||
-      existing.onboardingStatus ||
-      existing.submittedAt,
+      existing.verificationStatus || existing.onboardingStatus || existing.submittedAt,
     );
     if (hasExistingSubmission) {
       const feedbackFields = existing.verificationFeedback?.fields;
@@ -2603,8 +2602,6 @@ export const submitOnboarding = onCall({ region: "us-central1" }, async (request
           "failed-precondition",
           "Verification details can only be changed when an admin requests corrections.",
         );
-      if (existing.role && existing.role !== role)
-        throw new HttpsError("permission-denied", "Your account role cannot be changed here.");
 
       const submittedFields: Array<[string, string, string | undefined]> = [
         ["fullName", "fullName", fullName],
