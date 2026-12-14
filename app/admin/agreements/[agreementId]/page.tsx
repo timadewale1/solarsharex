@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { doc, onSnapshot } from "firebase/firestore";
 import { AppShell } from "@/components/app-shell";
 import { AdminBackButton } from "@/components/admin-back-button";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { generateAssignmentAgreementPdf } from "@/lib/booking-actions";
 import { useAdminDemo } from "@/components/admin-demo-mode";
@@ -84,13 +85,14 @@ export default function AgreementDetails() {
               </div>
             ))}
           </div>
-          <button
+          <PendingActionButton
             type="button"
-            onClick={() => void downloadAgreement()}
+            onClick={downloadAgreement}
+            pendingLabel="Preparing PDF…"
             className="mt-6 bg-[#2d8242] px-4 py-2.5 text-xs font-bold text-white"
           >
             Download agreement PDF
-          </button>
+          </PendingActionButton>
         </section>
       </main>
     </AppShell>

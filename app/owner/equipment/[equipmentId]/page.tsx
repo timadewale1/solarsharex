@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
 import { EquipmentImage } from "@/components/equipment-image";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import {
   refreshBaanoolEquipmentTelemetry,
@@ -204,18 +205,17 @@ export default function LiveEquipmentDetails() {
                   <p className="mt-2 text-sm font-bold capitalize">
                     {item.availabilityStatus || item.status || "available"}
                   </p>
-                  <button
+                  <PendingActionButton
                     type="button"
                     disabled={availabilityBusy}
-                    onClick={() => void toggleAvailability()}
+                    onClick={toggleAvailability}
+                    pendingLabel="Saving availability…"
                     className="mt-3 rounded-lg border border-[#2d8242] px-3 py-2 text-[11px] font-bold text-[#2d8242] disabled:opacity-50"
                   >
-                    {availabilityBusy
-                      ? "Saving…"
-                      : item.availabilityStatus === "unavailable"
-                        ? "Mark available"
-                        : "Mark unavailable"}
-                  </button>
+                    {item.availabilityStatus === "unavailable"
+                      ? "Mark available"
+                      : "Mark unavailable"}
+                  </PendingActionButton>
                 </div>
                 <div className="rounded-lg bg-[#f1f7ef] p-4">
                   <p className="text-[10px] uppercase text-[#718078]">Equipment power</p>
@@ -223,14 +223,15 @@ export default function LiveEquipmentDetails() {
                     {item.iotTelemetry?.powerState || "unknown"}
                   </p>
                   {item.iotConnected && (
-                    <button
+                    <PendingActionButton
                       type="button"
                       disabled={refreshing}
-                      onClick={() => void refreshIoT()}
+                      onClick={refreshIoT}
+                      pendingLabel="Refreshing IoT details…"
                       className="mt-3 rounded-lg border border-[#2d8242] px-3 py-2 text-[11px] font-bold text-[#2d8242] disabled:opacity-50"
                     >
-                      {refreshing ? "Refreshing…" : "Refresh IoT details"}
-                    </button>
+                      Refresh IoT details
+                    </PendingActionButton>
                   )}
                 </div>
                 <div className="rounded-lg bg-[#f1f7ef] p-4">
@@ -253,14 +254,15 @@ export default function LiveEquipmentDetails() {
                       aria-label="New equipment price per hectare in NGN"
                     />
                   </label>
-                  <button
+                  <PendingActionButton
                     type="button"
                     disabled={priceBusy}
-                    onClick={() => void savePrice()}
+                    onClick={savePrice}
+                    pendingLabel="Saving price…"
                     className="mt-2 rounded-lg border border-[#2d8242] px-3 py-2 text-[11px] font-bold text-[#2d8242] disabled:opacity-50"
                   >
-                    {priceBusy ? "Saving…" : "Save price"}
-                  </button>
+                    Save price
+                  </PendingActionButton>
                 </div>
               </div>
               {showMap && item.latitude && item.longitude && (

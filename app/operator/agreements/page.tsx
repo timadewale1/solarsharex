@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import { OperatorShell } from "@/components/operator-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { signAssignmentAgreement, generateAssignmentAgreementPdf } from "@/lib/booking-actions";
 
@@ -138,21 +139,23 @@ export default function OperatorAgreements() {
                       : "Review the terms and sign to confirm your agreement."}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button
+                  <PendingActionButton
                     type="button"
                     disabled={selected.locked}
-                    onClick={() => void sign()}
+                    onClick={sign}
+                    pendingLabel="Signing agreement…"
                     className="rounded-lg bg-[#2d8242] px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed"
                   >
                     {selected.locked ? "Agreement active" : "Sign agreement"}
-                  </button>
-                  <button
+                  </PendingActionButton>
+                  <PendingActionButton
                     type="button"
-                    onClick={() => void pdf()}
+                    onClick={pdf}
+                    pendingLabel="Preparing document…"
                     className="rounded-lg border border-[#dce6dc] px-4 py-2 text-xs font-bold"
                   >
                     Prepare document
-                  </button>
+                  </PendingActionButton>
                   {pdfUrl && (
                     <a
                       href={pdfUrl}

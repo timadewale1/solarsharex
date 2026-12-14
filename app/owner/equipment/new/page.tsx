@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { createEquipment, createExternalOperatorInvitation } from "@/lib/booking-actions";
 import { getFirebaseAuth, getFirebaseFirestore, getFirebaseStorage } from "@/lib/firebase/client";
 
@@ -249,14 +250,15 @@ export default function NewEquipmentPage() {
                     IoT connection is mandatory. Location cannot be entered manually.
                   </p>
                 </div>
-                <button
+                <PendingActionButton
                   type="button"
                   disabled={connecting || !equipmentName.trim() || Boolean(iot)}
-                  onClick={() => void connectIoT()}
+                  onClick={connectIoT}
+                  pendingLabel="Connecting IoT device…"
                   className="rounded-lg bg-[#173c2b] px-4 py-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#28743b] disabled:opacity-100"
                 >
-                  {connecting ? "Connecting…" : iot ? "IoT connected" : "Connect IoT Device"}
-                </button>
+                  {iot ? "IoT connected" : "Connect IoT Device"}
+                </PendingActionButton>
               </div>
               {iot ? (
                 <>

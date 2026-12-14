@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import type { LocationValue } from "@/types/location";
 import { useEffect, useRef, useState } from "react";
+import { PendingActionButton } from "@/components/pending-actions";
 
 const icon = new L.Icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
@@ -47,13 +48,14 @@ function SearchMap({
         placeholder="Search address, village, or landmark"
         className="min-w-0 flex-1 rounded-lg border border-[#dce6dc] bg-white px-3 py-2 text-xs shadow"
       />
-      <button
+      <PendingActionButton
         type="button"
-        onClick={() => void search()}
+        onClick={search}
+        pendingLabel="Searching location…"
         className="rounded-lg bg-[#173c2b] px-3 py-2 text-xs font-bold text-white shadow"
       >
         Search
-      </button>
+      </PendingActionButton>
     </div>
   );
 }

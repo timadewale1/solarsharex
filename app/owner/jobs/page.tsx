@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { advanceServiceRequestProgress, completeServiceRequest } from "@/lib/booking-actions";
 export default function JobsPage() {
@@ -112,31 +113,34 @@ export default function JobsPage() {
                         View
                       </Link>
                       {r.ownerOperated === true && r.status === "confirmed" && (
-                        <button
+                        <PendingActionButton
                           type="button"
-                          onClick={() => void advance(r.id, "en_route")}
+                          onClick={() => advance(r.id, "en_route")}
+                          pendingLabel="Updating travel status…"
                           className="ml-3 font-bold text-[#2d8242]"
                         >
                           Mark on the way
-                        </button>
+                        </PendingActionButton>
                       )}
                       {r.ownerOperated === true && r.status === "en_route" && (
-                        <button
+                        <PendingActionButton
                           type="button"
-                          onClick={() => void advance(r.id, "in_progress")}
+                          onClick={() => advance(r.id, "in_progress")}
+                          pendingLabel="Starting work…"
                           className="ml-3 font-bold text-[#2d8242]"
                         >
                           Start work
-                        </button>
+                        </PendingActionButton>
                       )}
                       {r.ownerOperated === true && r.status === "in_progress" && (
-                        <button
+                        <PendingActionButton
                           type="button"
-                          onClick={() => void complete(r.id)}
+                          onClick={() => complete(r.id)}
+                          pendingLabel="Completing job…"
                           className="ml-3 font-bold text-[#2d8242]"
                         >
                           Mark completed
-                        </button>
+                        </PendingActionButton>
                       )}
                     </td>
                   </tr>

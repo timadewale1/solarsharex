@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -11,12 +10,14 @@ import {
   Sprout,
   Sun,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { createSiteMetadata } from "@/lib/site-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createSiteMetadata({
   title: "SolarShareX | Farm services, equipment and operators",
   description:
     "Connect farmers and booking agents with equipment owners and operators for irrigation, threshing, milling and haulage.",
-};
+});
 
 const services = [
   {
@@ -109,14 +110,9 @@ export default function Home() {
           <Link
             href="/"
             aria-label="SolarShareX home"
-            className="flex shrink-0 items-center gap-2.5"
+            className="flex shrink-0 items-center"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#153c30] text-[#d3eb91]">
-              <Sun aria-hidden="true" size={20} strokeWidth={1.8} />
-            </span>
-            <span className="text-[15px] font-extrabold tracking-[-0.04em] text-[#17352a] sm:text-base">
-              SolarShare<span className="text-[#4d8b50]">X</span>
-            </span>
+            <BrandLogo className="h-6 w-auto sm:h-7" priority />
           </Link>
 
           <nav
@@ -454,12 +450,11 @@ export default function Home() {
           <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-base font-extrabold text-white"
+              className="inline-flex items-center"
             >
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-[#d3eb91]">
-                <Sun aria-hidden="true" size={17} />
+              <span className="rounded-md bg-white px-2.5 py-1.5">
+                <BrandLogo className="h-5 w-auto" />
               </span>
-              SolarShare<span className="text-[#c6e18f]">X</span>
             </Link>
             <p className="mt-3 max-w-xs text-xs leading-5">
               Farm services, equipment and people connected around the work.

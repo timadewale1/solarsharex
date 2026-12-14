@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AdminBackButton } from "@/components/admin-back-button";
+import { PendingActionButton } from "@/components/pending-actions";
 import { AdminDataList } from "@/components/admin-data-list";
 import { useAdminCollection } from "@/components/use-admin-collection";
 import { demoAgreements } from "@/lib/admin-demo-data";
@@ -107,13 +108,14 @@ export default function AdminAgreements() {
                         {String(a.status || "draft").replaceAll("_", " ")}
                       </td>
                       <td>
-                        <button
+                        <PendingActionButton
                           type="button"
-                          onClick={() => void downloadAgreement(a.id)}
+                          onClick={() => downloadAgreement(a.id)}
+                          pendingLabel="Preparing PDF…"
                           className="font-bold text-[var(--brand)]"
                         >
                           Download PDF
-                        </button>
+                        </PendingActionButton>
                       </td>
                     </tr>
                   ))}

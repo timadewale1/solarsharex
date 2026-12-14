@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { BookingShell } from "@/components/booking-shell";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { updateServiceRequest } from "@/lib/booking-actions";
 export default function EditRequest() {
   const { requestId } = useParams<{ requestId: string }>();
@@ -24,7 +25,7 @@ export default function EditRequest() {
   }
   return (
     <BookingShell title="Edit request">
-      <form
+      <PendingForm
         onSubmit={submit}
         className="mx-auto max-w-2xl rounded-xl border border-[#dce6dc] bg-white p-6"
       >
@@ -53,9 +54,12 @@ export default function EditRequest() {
           </p>
         )}
         <div className="mt-5 flex gap-2">
-          <button className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white">
+          <PendingSubmitButton
+            pendingLabel="Saving changes…"
+            className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
+          >
             Save changes
-          </button>
+          </PendingSubmitButton>
           <Link
             href={`/booking/requests/${requestId}`}
             className="rounded-lg border px-4 py-3 text-xs font-bold"
@@ -63,7 +67,7 @@ export default function EditRequest() {
             Cancel
           </Link>
         </div>
-      </form>
+      </PendingForm>
     </BookingShell>
   );
 }

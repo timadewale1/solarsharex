@@ -5,6 +5,11 @@ import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { BookingShell } from "@/components/booking-shell";
 import { LocationPicker, type LocationValue } from "@/components/location-picker";
+import {
+  PendingActionButton,
+  PendingForm,
+  PendingSubmitButton,
+} from "@/components/pending-actions";
 import { createServiceRequest, getServicePriceQuote } from "@/lib/booking-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
@@ -146,7 +151,7 @@ export default function NewRequest() {
         <p className="mt-1 text-sm text-[#718078]">
           Create a request, then broadcast it now or save it for grouping.
         </p>
-        <form
+        <PendingForm
           onSubmit={submit}
           className="mt-5 space-y-5 rounded-xl border border-[#dce6dc] bg-white p-5 sm:p-7"
         >
@@ -235,14 +240,15 @@ export default function NewRequest() {
                   Based on available equipment near the farm location.
                 </p>
               </div>
-              <button
+              <PendingActionButton
                 type="button"
                 disabled={gettingPrice}
-                onClick={() => void getPrice()}
+                onClick={getPrice}
+                pendingLabel="Checking nearby equipment…"
                 className="rounded-lg border border-[#2d8242] px-4 py-2 text-xs font-bold text-[#2d8242] disabled:opacity-50"
               >
-                {gettingPrice ? "Checking nearby equipment…" : "Get price"}
-              </button>
+                Get price
+              </PendingActionButton>
             </div>
             {priceQuote && (
               <div className="mt-3 rounded-lg bg-white p-3">
@@ -296,13 +302,13 @@ export default function NewRequest() {
               {status}
             </p>
           )}
-          <button
-            type="submit"
+          <PendingSubmitButton
+            pendingLabel="Saving request…"
             className="w-full rounded-lg bg-[#2d8242] p-3 text-xs font-bold text-white"
           >
             {priceQuote ? "Continue with request" : "Save request"}
-          </button>
-        </form>
+          </PendingSubmitButton>
+        </PendingForm>
       </div>
     </BookingShell>
   );

@@ -7,6 +7,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { respondToOperatorInvitation } from "@/lib/booking-actions";
 import { OperatorInvitationMessageThread } from "@/components/operator-invitation-message-thread";
+import { BrandLogo } from "@/components/brand-logo";
+import { PendingActionButton } from "@/components/pending-actions";
 
 type Invitation = {
   ownerName?: string;
@@ -87,11 +89,8 @@ export default function InvitePage() {
   return (
     <main className="min-h-screen bg-[#f6f8f4] px-4 py-10 font-[Montserrat,Arial,sans-serif] text-[#14241c]">
       <div className="mx-auto max-w-xl rounded-2xl border border-[#dce6dc] bg-white p-6 shadow-sm sm:p-10">
-        <Link href="/" className="flex items-center gap-2 text-sm font-extrabold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#173c2b] text-xs text-white">
-            S
-          </span>
-          SolarShare<span className="text-[#43a153]">X</span>
+        <Link href="/" className="flex items-center">
+          <BrandLogo className="h-5 w-auto" />
         </Link>
         {item ? (
           <div className="mt-10">
@@ -176,14 +175,14 @@ export default function InvitePage() {
                         accepted.
                       </p>
                     )}
-                    <button
-                      type="button"
+                    <PendingActionButton
                       disabled={responding || !canAccept}
-                      onClick={() => void accept()}
+                      onClick={accept}
+                      pendingLabel="Accepting invitation…"
                       className="mt-5 w-full rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {responding ? "Accepting…" : "Accept invitation"}
-                    </button>
+                      Accept invitation
+                    </PendingActionButton>
                     {message && (
                       <p
                         role="status"

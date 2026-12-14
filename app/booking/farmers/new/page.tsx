@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BookingShell } from "@/components/booking-shell";
 import { LocationPicker, type LocationValue } from "@/components/location-picker";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { createFarmerProfile } from "@/lib/booking-actions";
 export default function NewFarmer() {
   const [form, setForm] = useState({
@@ -45,11 +46,8 @@ export default function NewFarmer() {
             Capture the details once so future requests can be created faster.
           </p>
         </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
+        <PendingForm
+          onSubmit={() => save()}
           className="space-y-5 rounded-xl border border-[#dce6dc] bg-white p-5 sm:p-7"
         >
           <div className="grid gap-4 sm:grid-cols-2">
@@ -103,14 +101,14 @@ export default function NewFarmer() {
             >
               Cancel
             </Link>
-            <button
-              type="submit"
+            <PendingSubmitButton
+              pendingLabel="Saving farmer…"
               className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
             >
               Save farmer
-            </button>
+            </PendingSubmitButton>
           </div>
-        </form>
+        </PendingForm>
       </div>
     </BookingShell>
   );

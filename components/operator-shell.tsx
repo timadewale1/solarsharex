@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/logout-button";
 import { ProfileName } from "@/components/profile-name";
 import { VerificationBanner } from "@/components/verification-banner";
@@ -42,13 +43,10 @@ export function OperatorShell({
   const nav = (
     <>
       <div className="border-b border-[#edf1ed] p-5">
-        <Link href="/operator" className="flex items-center gap-2 text-sm font-extrabold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#173c2b] text-xs text-white">
-            S
-          </span>
-          SolarShare<span className="text-[#43a153]">X</span>
+        <Link href="/operator" className="flex items-center">
+          <BrandLogo className="h-5 w-auto" />
         </Link>
-        <p className="mt-1 pl-9 text-[9px] font-bold uppercase tracking-widest text-[#43a153]">
+        <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-[#43a153]">
           Operator workspace
         </p>
       </div>

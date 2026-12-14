@@ -6,6 +6,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { AuthFrame } from "@/components/auth-frame";
 import { LocationPicker } from "@/components/location-picker";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore, getFirebaseStorage } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import { submitOnboarding } from "@/lib/booking-actions";
@@ -197,7 +198,11 @@ export default function OnboardingPage() {
           {toast}
         </div>
       )}
-      <form key={`${accountName}:${accountEmail}`} onSubmit={submit} className="mt-7 space-y-4">
+      <PendingForm
+        key={`${accountName}:${accountEmail}`}
+        onSubmit={submit}
+        className="mt-7 space-y-4"
+      >
         {existingProfile?.verificationFeedback?.fields && (
           <section className="border border-[#ead8a7] bg-[#fff8e8] p-4">
             <h2 className="text-sm font-extrabold text-[#735319]">Requested corrections</h2>
@@ -368,13 +373,16 @@ export default function OnboardingPage() {
             {status}
           </p>
         )}
-        <button className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white">
+        <PendingSubmitButton
+          pendingLabel="Submitting for verification…"
+          className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white"
+        >
           Submit for verification →
-        </button>
+        </PendingSubmitButton>
         <p className="text-[11px] text-[#718078]">
           Equipment ownership proof is submitted separately when registering each asset.
         </p>
-      </form>
+      </PendingForm>
     </AuthFrame>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 
 export type LegalSectionContent = {
   id: string;
@@ -22,8 +23,8 @@ export function LegalPage({
     <main className="min-h-screen bg-[#f7f8f4] font-[Montserrat,Arial,sans-serif] text-[#17322b]">
       <header className="sticky top-0 z-30 border-b border-[#d8e2dc] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <Link href="/" className="text-sm font-extrabold">
-            SolarShare<span className="text-[#43a153]">X</span>
+          <Link href="/" className="inline-flex items-center">
+            <BrandLogo className="h-5 w-auto" />
           </Link>
           <Link href="/" className="text-xs font-bold text-[#2d8242]">
             Back to home

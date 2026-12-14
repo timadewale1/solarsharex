@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 
 export function AuthFrame({
   children,
@@ -24,12 +25,9 @@ export function AuthFrame({
         <section className="flex flex-col px-7 py-8 sm:px-12 sm:py-10 lg:px-14">
           <Link
             href="/"
-            className="flex items-center gap-2 text-sm font-extrabold tracking-tight text-[#173c2b]"
+            className="inline-flex items-center"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#173c2b] text-white">
-              S
-            </span>
-            SolarShare<span className="text-[#43a153]">X</span>
+            <BrandLogo className="h-5 w-auto" />
           </Link>
           <div className="my-auto max-w-md py-12">
             <p className="text-xs font-bold uppercase tracking-[.2em] text-[#43a153]">

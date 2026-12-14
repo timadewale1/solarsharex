@@ -4,6 +4,7 @@ import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import React, { useEffect, useState } from "react";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { getPayoutBanks, requestWalletWithdrawal, savePayoutAccount } from "@/lib/booking-actions";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 
 type WalletData = {
   availableBalanceKobo?: number;
@@ -185,7 +186,7 @@ export function WalletDashboard() {
           </button>
         </div>
       ) : (
-        <form onSubmit={submitAccount} className="grid gap-3 sm:grid-cols-2">
+        <PendingForm onSubmit={submitAccount} className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold">
             Search banks
             <input
@@ -235,13 +236,14 @@ export function WalletDashboard() {
               className="mt-1 w-full rounded-md border border-[#dce6dc] p-3"
             />
           </label>
-          <button
+          <PendingSubmitButton
+            pendingLabel="Verifying account…"
             disabled={busy || banksLoading || !!banksError || !bankCode}
             className="self-end rounded-md bg-[#173c2b] px-4 py-3 text-xs font-bold text-white disabled:opacity-50"
           >
-            {busy ? "Verifying…" : banksLoading ? "Loading banks…" : "Verify bank"}
-          </button>
-        </form>
+            {banksLoading ? "Loading banks…" : "Verify bank"}
+          </PendingSubmitButton>
+        </PendingForm>
       )}
       {banksError && (
         <p role="alert" className="rounded-lg bg-[#fff3ed] p-3 text-xs text-[#a33b1f]">
@@ -249,7 +251,7 @@ export function WalletDashboard() {
         </p>
       )}
       {account && (
-        <form onSubmit={withdraw} className="flex flex-wrap items-end gap-3">
+        <PendingForm onSubmit={withdraw} className="flex flex-wrap items-end gap-3">
           <label className="min-w-48 text-xs font-semibold">
             Withdrawal amount (NGN)
             <input
@@ -262,13 +264,14 @@ export function WalletDashboard() {
               className="mt-1 w-full rounded-md border border-[#dce6dc] p-3"
             />
           </label>
-          <button
+          <PendingSubmitButton
+            pendingLabel="Requesting withdrawal…"
             disabled={busy || availableBalanceKobo <= 0}
             className="rounded-md bg-[#2d8242] px-4 py-3 text-xs font-bold text-white disabled:opacity-50"
           >
-            {busy ? "Submitting…" : "Withdraw"}
-          </button>
-        </form>
+            Withdraw
+          </PendingSubmitButton>
+        </PendingForm>
       )}
       {account && (
         <p className="text-[11px] leading-5 text-[#718078]">

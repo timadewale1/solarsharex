@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { BookingShell } from "@/components/booking-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { cancelOrder } from "@/lib/booking-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 export default function OrderDetail() {
@@ -79,12 +80,14 @@ export default function OrderDetail() {
             >
               Edit group date
             </Link>
-            <button
-              onClick={() => void cancel()}
+            <PendingActionButton
+              type="button"
+              onClick={cancel}
+              pendingLabel="Cancelling order…"
               className="rounded-lg border border-[#efcaca] px-4 py-3 text-xs font-bold text-[#b42318]"
             >
               Cancel order
-            </button>
+            </PendingActionButton>
           </div>
         </section>
       </div>

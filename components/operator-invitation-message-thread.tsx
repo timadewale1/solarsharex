@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { sendOperatorInvitationMessage } from "@/lib/booking-actions";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 
 type InvitationMessage = {
   id: string;
@@ -71,7 +72,7 @@ export function OperatorInvitationMessageThread({ invitationId }: { invitationId
           <p className="text-xs text-[#718078]">No messages yet.</p>
         )}
       </div>
-      <form onSubmit={submit} className="flex gap-2 border-t border-[#edf1ed] p-3">
+      <PendingForm onSubmit={submit} className="flex gap-2 border-t border-[#edf1ed] p-3">
         <input
           value={body}
           onChange={(event) => setBody(event.target.value)}
@@ -79,13 +80,14 @@ export function OperatorInvitationMessageThread({ invitationId }: { invitationId
           placeholder="Message the equipment owner…"
           aria-label="Invitation message"
         />
-        <button
+        <PendingSubmitButton
+          pendingLabel="Sending message…"
           disabled={!body.trim()}
           className="rounded-lg bg-[#2d8242] px-3 text-xs font-bold text-white disabled:opacity-50"
         >
           Send
-        </button>
-      </form>
+        </PendingSubmitButton>
+      </PendingForm>
       {status && (
         <p role="status" className="px-3 pb-3 text-xs text-[#718078]">
           {status}

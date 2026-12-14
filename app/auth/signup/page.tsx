@@ -10,6 +10,7 @@ import {
 } from "firebase/auth";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthFrame } from "@/components/auth-frame";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import { recordLegalConsent } from "@/lib/legal-consent";
@@ -94,7 +95,7 @@ export default function SignupPage() {
   }
   return (
     <AuthFrame>
-      <form onSubmit={submit} className="mt-8 space-y-4">
+      <PendingForm onSubmit={submit} className="mt-8 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-bold">
             First name
@@ -205,10 +206,13 @@ export default function SignupPage() {
           </span>
         </label>
         {msg && <p className="rounded-lg bg-[#fff5df] p-3 text-xs text-[#8f641a]">{msg}</p>}
-        <button className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white">
+        <PendingSubmitButton
+          pendingLabel={createdUser ? "Retrying consent record…" : "Creating account…"}
+          className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white"
+        >
           {createdUser ? "Retry consent record →" : "Create account →"}
-        </button>
-      </form>
+        </PendingSubmitButton>
+      </PendingForm>
       <p className="mt-6 text-center text-xs text-[#7a867d]">
         Already have an account?{" "}
         <Link href="/auth/signin" className="font-bold text-[#2d8242]">

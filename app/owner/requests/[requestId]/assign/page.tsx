@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { assignEquipmentAndOperator } from "@/lib/booking-actions";
 
@@ -112,7 +113,7 @@ export default function AssignRequest() {
         <Link href="/owner/requests" className="text-xs font-bold text-[#2d8242]">
           ← Back to request queue
         </Link>
-        <form onSubmit={submit} className="rounded-xl border border-[#dce6dc] bg-white p-6">
+        <PendingForm onSubmit={submit} className="rounded-xl border border-[#dce6dc] bg-white p-6">
           <h2 className="mt-2 text-2xl font-extrabold">Choose equipment</h2>
           <p className="mt-2 text-sm text-[#718078]">
             {request
@@ -175,14 +176,14 @@ export default function AssignRequest() {
             </p>
           )}
 
-          <button
-            type="submit"
+          <PendingSubmitButton
+            pendingLabel="Assigning equipment…"
             disabled={!canSubmit}
             className="mt-5 rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#8aa18c]"
           >
             Assign equipment
-          </button>
-        </form>
+          </PendingSubmitButton>
+        </PendingForm>
       </div>
     </OwnerShell>
   );

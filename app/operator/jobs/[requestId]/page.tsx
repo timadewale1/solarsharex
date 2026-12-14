@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useParams } from "next/navigation";
 import { OperatorShell } from "@/components/operator-shell";
+import { PendingActionButton, PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import {
   advanceServiceRequestProgress,
   completeServiceRequest,
@@ -108,31 +109,34 @@ export default function JobDetail() {
           </div>
           <div className="mt-7 flex flex-wrap gap-2">
             {job.status === "confirmed" && (
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void advance("en_route")}
+                onClick={() => advance("en_route")}
+                pendingLabel="Updating travel status…"
                 className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
               >
                 Mark on the way
-              </button>
+              </PendingActionButton>
             )}
             {job.status === "en_route" && (
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void advance("in_progress")}
+                onClick={() => advance("in_progress")}
+                pendingLabel="Starting work…"
                 className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
               >
                 Start work
-              </button>
+              </PendingActionButton>
             )}
             {job.status === "in_progress" && (
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void complete()}
+                onClick={complete}
+                pendingLabel="Completing job…"
                 className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
               >
                 Mark completed
-              </button>
+              </PendingActionButton>
             )}
             {["operator_assigned", "confirmed"].includes(job.status) && (
               <button
@@ -151,7 +155,7 @@ export default function JobDetail() {
             </Link>
           </div>
           {change && (
-            <form onSubmit={schedule} className="mt-5 rounded-lg bg-[#f6f8f4] p-4">
+            <PendingForm onSubmit={schedule} className="mt-5 rounded-lg bg-[#f6f8f4] p-4">
               <label className="block text-xs font-bold">
                 Proposed date and time
                 <input
@@ -169,10 +173,13 @@ export default function JobDetail() {
                   className="mt-2 w-full rounded-lg border p-3 text-sm"
                 />
               </label>
-              <button className="mt-3 rounded-lg bg-[#173c2b] px-4 py-2 text-xs font-bold text-white">
+              <PendingSubmitButton
+                pendingLabel="Sending request…"
+                className="mt-3 rounded-lg bg-[#173c2b] px-4 py-2 text-xs font-bold text-white"
+              >
                 Send request
-              </button>
-            </form>
+              </PendingSubmitButton>
+            </PendingForm>
           )}
           {status && (
             <p

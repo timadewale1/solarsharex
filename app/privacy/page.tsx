@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
 import { LegalPage, type LegalSectionContent } from "@/components/legal-page";
+import { createSiteMetadata } from "@/lib/site-metadata";
 
-export const metadata: Metadata = {
+export const metadata = createSiteMetadata({
   title: "Privacy Policy | SolarShareX",
   description: "How SolarShareX collects, uses, shares, and protects personal information.",
-};
+});
 
 const sections: LegalSectionContent[] = [
   {

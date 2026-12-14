@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import {
   createExternalOperatorInvitation,
   getNearbyOperators,
@@ -166,9 +167,10 @@ export default function Marketplace() {
           </p>
         )}
         <div className="flex flex-wrap gap-2 rounded-lg border border-[#dce6dc] bg-white p-4">
-          <button
+          <PendingActionButton
             type="button"
-            onClick={() => void copyExternalInvitation()}
+            onClick={copyExternalInvitation}
+            pendingLabel="Creating invitation link…"
             disabled={
               !selected ||
               Boolean(
@@ -179,7 +181,7 @@ export default function Marketplace() {
             className="rounded-lg border border-[#2d8242] px-4 py-2.5 text-xs font-bold text-[#2d8242]"
           >
             Invite my own operator
-          </button>
+          </PendingActionButton>
           <p className="self-center text-xs text-[#718078]">
             Copy a private signup link for an operator who is not yet on the platform.
           </p>
@@ -196,9 +198,10 @@ export default function Marketplace() {
                   (Array.isArray(person.services) ? person.services.join(", ") : person.services) ||
                   "Verified operator near this equipment"}
               </p>
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void invite(person.id)}
+                onClick={() => invite(person.id)}
+                pendingLabel="Sending invitation…"
                 disabled={
                   !selected ||
                   Boolean(
@@ -209,7 +212,7 @@ export default function Marketplace() {
                 className="mt-5 w-full rounded-lg bg-[#2d8242] px-3 py-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Invite to equipment
-              </button>
+              </PendingActionButton>
             </article>
           ))}
         </div>

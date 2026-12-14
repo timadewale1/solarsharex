@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import {
   createAssignmentAgreement,
@@ -264,20 +265,24 @@ export default function Agreements() {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              onClick={() => void create()}
+            <PendingActionButton
+              type="button"
+              onClick={create}
+              pendingLabel="Creating agreement…"
               disabled={!canCreate}
               className="rounded-lg bg-[#2d8242] px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#8aa18c]"
             >
               Create agreement
-            </button>
-            <button
-              onClick={() => void pdf()}
+            </PendingActionButton>
+            <PendingActionButton
+              type="button"
+              onClick={pdf}
+              pendingLabel="Preparing PDF…"
               disabled={!selectedAgreementId}
               className="rounded-lg border px-3 py-2 text-xs font-bold disabled:cursor-not-allowed"
             >
               Generate PDF
-            </button>
+            </PendingActionButton>
             {url && (
               <a
                 href={url}
@@ -288,13 +293,15 @@ export default function Agreements() {
                 Open PDF
               </a>
             )}
-            <button
-              onClick={() => void sign()}
+            <PendingActionButton
+              type="button"
+              onClick={sign}
+              pendingLabel="Signing agreement…"
               disabled={!selectedAgreementId}
               className="rounded-lg border px-3 py-2 text-xs font-bold disabled:cursor-not-allowed"
             >
               Sign
-            </button>
+            </PendingActionButton>
           </div>
           {selectedAgreement && (
             <p className="mt-3 text-xs text-[#718078]">

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AuthFrame } from "@/components/auth-frame";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
+import { PendingActionButton } from "@/components/pending-actions";
 import {
   buildEmailVerificationPath,
   emailVerificationInviteKey,
@@ -35,7 +36,6 @@ export default function VerifyEmailPage() {
   const [authReady, setAuthReady] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
-  const [sending, setSending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -73,8 +73,7 @@ export default function VerifyEmailPage() {
   }, [user?.uid]);
 
   async function resendVerificationEmail() {
-    if (!user || remainingSeconds !== 0 || sending) return;
-    setSending(true);
+    if (!user || remainingSeconds !== 0) return;
     setMessage("");
     setError("");
     await sendVerificationEmail(user);
@@ -91,8 +90,6 @@ export default function VerifyEmailPage() {
     } catch (reason) {
       console.error("Could not resend verification email", reason);
       setError(mapFirebaseErrorMessage(reason, "auth"));
-    } finally {
-      setSending(false);
     }
   }
 
@@ -160,37 +157,35 @@ export default function VerifyEmailPage() {
           </p>
         )}
         {emailVerified ? (
-          <button
-            type="button"
-            onClick={() => void confirmVerification()}
+          <PendingActionButton
+            onClick={confirmVerification}
+            pendingLabel="Continuing…"
             className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white"
           >
             Continue to onboarding →
-          </button>
+          </PendingActionButton>
         ) : (
-          <button
-            type="button"
-            onClick={() => void resendVerificationEmail()}
-            disabled={!user || remainingSeconds === null || remainingSeconds > 0 || sending}
+          <PendingActionButton
+            onClick={resendVerificationEmail}
+            pendingLabel="Sending verification email…"
+            disabled={!user || remainingSeconds === null || remainingSeconds > 0}
             className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {sending
-              ? "Sending verification email…"
-              : remainingSeconds === null
-                ? "Loading resend availability…"
-                : remainingSeconds > 0
-                  ? `Resend email in ${remainingSeconds}s`
-                  : "Resend verification email"}
-          </button>
+            {remainingSeconds === null
+              ? "Loading resend availability…"
+              : remainingSeconds > 0
+                ? `Resend email in ${remainingSeconds}s`
+                : "Resend verification email"}
+          </PendingActionButton>
         )}
         {!emailVerified && user && (
-          <button
-            type="button"
-            onClick={() => void confirmVerification()}
+          <PendingActionButton
+            onClick={confirmVerification}
+            pendingLabel="Checking verification…"
             className="w-full rounded-lg border border-[#c9d8ca] px-4 py-3 text-sm font-bold text-[#173c2b]"
           >
             I’ve verified my email
-          </button>
+          </PendingActionButton>
         )}
         <p className="text-center text-xs text-[#7a867d]">
           Need a different account?{" "}

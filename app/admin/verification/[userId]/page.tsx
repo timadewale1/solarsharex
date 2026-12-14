@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { doc, onSnapshot } from "firebase/firestore";
 import { AppShell } from "@/components/app-shell";
 import { AdminBackButton } from "@/components/admin-back-button";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { reviewOnboarding } from "@/lib/booking-actions";
 import { useAdminDemo } from "@/components/admin-demo-mode";
@@ -93,20 +94,24 @@ export default function VerificationReview() {
               )}
             </div>
             <div className="flex gap-2">
-              <button
+              <PendingActionButton
+                type="button"
                 disabled={demoMode}
-                onClick={() => void decide("approved")}
+                onClick={() => decide("approved")}
+                pendingLabel="Approving…"
                 className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Approve
-              </button>
-              <button
+              </PendingActionButton>
+              <PendingActionButton
+                type="button"
                 disabled={demoMode}
-                onClick={() => void decide("rejected")}
+                onClick={() => decide("rejected")}
+                pendingLabel="Saving corrections…"
                 className="rounded-lg border border-[#efcaca] px-4 py-3 text-xs font-bold text-[#b42318] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Request corrections
-              </button>
+              </PendingActionButton>
             </div>
           </div>
           {msg && (

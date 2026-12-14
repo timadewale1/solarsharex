@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { confirmServiceRequestSchedule } from "@/lib/booking-actions";
 
@@ -60,7 +61,7 @@ export default function ConfirmSchedule() {
   return (
     <OwnerShell title="Confirm schedule" eyebrow="Operator change request">
       <div className="mx-auto max-w-2xl">
-        <form onSubmit={submit} className="rounded-xl border border-[#dce6dc] bg-white p-6">
+        <PendingForm onSubmit={submit} className="rounded-xl border border-[#dce6dc] bg-white p-6">
           <p className="text-xs text-[#718078]">Operator requested a different time</p>
           <h2 className="mt-2 text-2xl font-extrabold">Confirm the revised schedule</h2>
           <p className="mt-2 text-sm leading-6 text-[#718078]">
@@ -114,13 +115,13 @@ export default function ConfirmSchedule() {
             </p>
           )}
           <div className="mt-5 flex gap-2">
-            <button
-              type="submit"
+            <PendingSubmitButton
+              pendingLabel="Confirming schedule…"
               disabled={!requestId || !confirmedDate}
               className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
             >
               Confirm schedule
-            </button>
+            </PendingSubmitButton>
             <Link
               href="/owner/jobs"
               className="rounded-lg border border-[#dce6dc] px-4 py-3 text-xs font-bold"
@@ -128,7 +129,7 @@ export default function ConfirmSchedule() {
               Back to jobs
             </Link>
           </div>
-        </form>
+        </PendingForm>
       </div>
     </OwnerShell>
   );

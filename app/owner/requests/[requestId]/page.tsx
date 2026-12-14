@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { claimServiceRequest } from "@/lib/booking-actions";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
@@ -171,14 +172,15 @@ export default function OwnerRequestDetails() {
                   One matching equipment item will be selected automatically.
                 </p>
               )}
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void claim()}
+                onClick={claim}
+                pendingLabel="Claiming request…"
                 disabled={!selectedEquipmentId}
                 className="mt-4 rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white disabled:opacity-50"
               >
                 Claim request
-              </button>
+              </PendingActionButton>
             </div>
           )}
 

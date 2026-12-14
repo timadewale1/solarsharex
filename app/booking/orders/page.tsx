@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { BookingShell } from "@/components/booking-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import {
   broadcastOrder,
   cancelOrder,
@@ -271,14 +272,15 @@ export default function Orders() {
               <p className="p-4 text-xs text-[#718078]">No requests have been created yet.</p>
             )}
           </div>
-          <button
+          <PendingActionButton
             type="button"
             disabled={!selected.length}
-            onClick={() => void group()}
+            onClick={group}
+            pendingLabel="Creating order…"
             className="mt-5 rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white disabled:opacity-40"
           >
             Create grouped order ({selected.length})
-          </button>
+          </PendingActionButton>
         </section>
         <section>
           <h3 className="font-extrabold">Grouped orders</h3>
@@ -327,33 +329,32 @@ export default function Orders() {
                       <Link href={`/booking/orders/${group.id}/edit`} className="text-xs font-bold">
                         Edit
                       </Link>
-                      <button
+                      <PendingActionButton
                         type="button"
                         disabled={quotingOrderId === group.id}
-                        onClick={() => void getOrderPrices(group)}
+                        onClick={() => getOrderPrices(group)}
+                        pendingLabel="Checking prices…"
                         className="text-xs font-bold text-[#2d8242] disabled:opacity-50"
                       >
-                        {quotingOrderId === group.id
-                          ? "Checking prices…"
-                          : hasQuotes
-                            ? "Refresh price estimates"
-                            : "Get price estimates"}
-                      </button>
-                      <button
+                        {hasQuotes ? "Refresh price estimates" : "Get price estimates"}
+                      </PendingActionButton>
+                      <PendingActionButton
                         type="button"
                         disabled={!hasQuotes}
-                        onClick={() => void broadcast(group)}
+                        onClick={() => broadcast(group)}
+                        pendingLabel="Broadcasting order…"
                         className="text-xs font-bold text-[#2d8242] disabled:opacity-40"
                       >
                         Broadcast
-                      </button>
-                      <button
+                      </PendingActionButton>
+                      <PendingActionButton
                         type="button"
-                        onClick={() => void cancel(group.id)}
+                        onClick={() => cancel(group.id)}
+                        pendingLabel="Cancelling order…"
                         className="text-xs font-bold text-[#b42318]"
                       >
                         Cancel
-                      </button>
+                      </PendingActionButton>
                     </div>
                   </article>
                 );

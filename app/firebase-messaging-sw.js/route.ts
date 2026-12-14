@@ -17,7 +17,7 @@ messaging.onBackgroundMessage((payload) => {
       (payload.notification && payload.notification.body) ||
       (payload.data && payload.data.body) ||
       "",
-    icon: "/bnlogo.ico",
+    icon: "/solarsharex_favlogo.png",
     data: {
       link:
         (payload.data && payload.data.link) ||

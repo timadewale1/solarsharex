@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { BookingShell } from "@/components/booking-shell";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { updateBookingOrder } from "@/lib/booking-actions";
 export default function EditOrder() {
   const { orderId } = useParams<{ orderId: string }>();
@@ -23,7 +24,7 @@ export default function EditOrder() {
   }
   return (
     <BookingShell title="Edit grouped order">
-      <form
+      <PendingForm
         onSubmit={submit}
         className="mx-auto max-w-2xl rounded-xl border border-[#dce6dc] bg-white p-6"
       >
@@ -48,10 +49,13 @@ export default function EditOrder() {
             {msg}
           </p>
         )}
-        <button className="mt-5 rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white">
+        <PendingSubmitButton
+          pendingLabel="Saving group date…"
+          className="mt-5 rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
+        >
           Save group date
-        </button>
-      </form>
+        </PendingSubmitButton>
+      </PendingForm>
     </BookingShell>
   );
 }

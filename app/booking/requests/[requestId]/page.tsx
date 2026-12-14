@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { BookingShell } from "@/components/booking-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import {
   broadcastServiceRequest,
   cancelServiceRequest,
@@ -232,47 +233,55 @@ export default function RequestDetail() {
             >
               Edit request
             </Link>
-            <button
-              onClick={() => void getPrice()}
+            <PendingActionButton
+              type="button"
+              onClick={getPrice}
+              pendingLabel="Checking prices…"
               disabled={quoting}
               className="rounded-lg border border-[#dce6dc] px-4 py-3 text-xs font-bold disabled:opacity-50"
             >
-              {quoting ? "Checking prices…" : "Get / refresh price"}
-            </button>
-            <button
-              onClick={() => void run("broadcast")}
+              Get / refresh price
+            </PendingActionButton>
+            <PendingActionButton
+              type="button"
+              onClick={() => run("broadcast")}
+              pendingLabel="Broadcasting request…"
               disabled={!priceQuote || priceQuote.expiresAtMs <= Date.now()}
               className="rounded-lg border border-[#dce6dc] px-4 py-3 text-xs font-bold disabled:opacity-40"
             >
               Broadcast now
-            </button>
-            <button
-              onClick={() => void run("cancel")}
+            </PendingActionButton>
+            <PendingActionButton
+              type="button"
+              onClick={() => run("cancel")}
+              pendingLabel="Cancelling request…"
               className="rounded-lg border border-[#efcaca] px-4 py-3 text-xs font-bold text-[#b42318]"
             >
               Cancel
-            </button>
+            </PendingActionButton>
             {request.status === "completed" && (
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void verify()}
+                onClick={verify}
+                pendingLabel="Verifying work…"
                 className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
               >
                 Verify completed work
-              </button>
+              </PendingActionButton>
             )}
             {[
               "operator_assigned",
               "operator_change_requested",
               "customer_time_confirmation",
             ].includes(request.status) && (
-              <button
+              <PendingActionButton
                 type="button"
-                onClick={() => void confirmSchedule()}
+                onClick={confirmSchedule}
+                pendingLabel="Confirming schedule…"
                 className="rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
               >
                 Confirm proposed schedule
-              </button>
+              </PendingActionButton>
             )}
           </div>
         </section>

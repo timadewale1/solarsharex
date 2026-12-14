@@ -5,6 +5,7 @@ import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { saveWorkspaceSettings } from "@/lib/booking-actions";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import { NotificationPermission } from "@/components/notification-permission";
+import { PendingActionButton } from "@/components/pending-actions";
 export function WorkspaceSettingsForm({
   role,
 }: {
@@ -62,12 +63,13 @@ export function WorkspaceSettingsForm({
             />
           </label>
         )}
-        <button
-          onClick={() => void save()}
+        <PendingActionButton
+          onClick={save}
+          pendingLabel="Saving settings…"
           className="mt-5 rounded-lg bg-[#2d8242] px-4 py-3 text-xs font-bold text-white"
         >
           Save settings
-        </button>
+        </PendingActionButton>
         {msg && (
           <p role="status" className="mt-3 text-xs font-semibold text-[#28743b]">
             {msg}

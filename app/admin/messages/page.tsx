@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { AdminBackButton } from "@/components/admin-back-button";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { AdminDataList } from "@/components/admin-data-list";
 import { useAdminCollection } from "@/components/use-admin-collection";
 import type { AdminDataRow } from "@/components/use-admin-collection";
@@ -111,8 +112,8 @@ export default function AdminMessages() {
           <p className="mt-1 text-xs text-[#5e7065]">
             Send an in-app message to one person, a role, or every platform user.
           </p>
-          <form
-            onSubmit={(event) => void sendMessage(event)}
+          <PendingForm
+            onSubmit={sendMessage}
             className="mt-4 grid gap-3 md:grid-cols-2"
           >
             <label className="text-xs font-bold">
@@ -206,20 +207,20 @@ export default function AdminMessages() {
               </p>
             )}
             <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-              <button
-                type="submit"
+              <PendingSubmitButton
+                pendingLabel="Sending message…"
                 disabled={demoMode || sending || (audience === "user" && !recipientId)}
                 className="bg-[#2d8242] px-4 py-2.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {sending ? "Sending…" : "Send message"}
-              </button>
+                Send message
+              </PendingSubmitButton>
               {demoMode && (
                 <p className="text-xs text-[#735319]">
                   Sending is unavailable while viewing sample activity.
                 </p>
               )}
             </div>
-          </form>
+          </PendingForm>
         </section>
         <AdminDataList
           rows={conversations}

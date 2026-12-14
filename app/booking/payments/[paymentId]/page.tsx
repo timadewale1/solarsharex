@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { BookingShell } from "@/components/booking-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { initializeInvoicePayment } from "@/lib/booking-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 
@@ -101,16 +102,17 @@ export default function BookingPaymentDetails() {
                   Payment received. Your invoice is settled.
                 </p>
               ) : (
-                <button
+                <PendingActionButton
                   type="button"
-                  onClick={() => void payInvoice()}
+                  onClick={payInvoice}
+                  pendingLabel="Opening secure checkout…"
                   disabled={
                     paying || !["pending", "processing", "failed"].includes(payment.status || "")
                   }
                   className="mt-5 rounded-lg bg-[#2d8242] px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
                 >
-                  {paying ? "Opening secure checkout…" : `Pay ${amount}`}
-                </button>
+                  Pay {amount}
+                </PendingActionButton>
               )}
             </>
           )}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query } from "firebase/firestore";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { sendRequestMessage } from "@/lib/booking-actions";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 export function RequestMessageThread({ requestId }: { requestId: string }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [body, setBody] = useState("");
@@ -45,7 +46,7 @@ export function RequestMessageThread({ requestId }: { requestId: string }) {
           <p className="text-xs text-[#718078]">No messages yet.</p>
         )}
       </div>
-      <form onSubmit={submit} className="flex gap-2 border-t border-[#edf1ed] p-4">
+      <PendingForm onSubmit={submit} className="flex gap-2 border-t border-[#edf1ed] p-4">
         <input
           value={body}
           onChange={(event) => setBody(event.target.value)}
@@ -53,13 +54,14 @@ export function RequestMessageThread({ requestId }: { requestId: string }) {
           placeholder="Write a message…"
           aria-label="Message"
         />
-        <button
+        <PendingSubmitButton
+          pendingLabel="Sending message…"
           disabled={!body.trim()}
           className="rounded-lg bg-[#2d8242] px-4 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-[#8aa18c]"
         >
           Send
-        </button>
-      </form>
+        </PendingSubmitButton>
+      </PendingForm>
       {state && (
         <p role="status" className="px-4 pb-4 text-xs text-[#8f641a]">
           {state}

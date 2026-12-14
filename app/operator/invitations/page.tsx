@@ -1,13 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OperatorShell } from "@/components/operator-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { respondToOperatorInvitation } from "@/lib/booking-actions";
 import { OperatorInvitationMessageThread } from "@/components/operator-invitation-message-thread";
 export default function Invitations() {
   const [items, setItems] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
+  const [pendingInvitations, setPendingInvitations] = useState<Set<string>>(() => new Set());
+  const respondingInvitations = useRef(new Set<string>());
   useEffect(() => {
     const uid = getFirebaseAuth().currentUser?.uid;
     if (!uid) return;
@@ -20,11 +23,21 @@ export default function Invitations() {
     );
   }, []);
   async function respond(id: string, decision: "accepted" | "declined") {
+    if (respondingInvitations.current.has(id)) return;
+    respondingInvitations.current.add(id);
+    setPendingInvitations((current) => new Set(current).add(id));
     try {
       await respondToOperatorInvitation(id, decision);
       setMsg(`Invitation ${decision}.`);
     } catch {
       setMsg("This invitation is no longer available.");
+    } finally {
+      respondingInvitations.current.delete(id);
+      setPendingInvitations((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
     }
   }
   return (
@@ -45,18 +58,24 @@ export default function Invitations() {
               <p className="mt-2 text-xs font-semibold capitalize text-[#28743b]">{i.status}</p>
               {i.status === "sent" ? (
                 <div className="mt-4 flex gap-2">
-                  <button
-                    onClick={() => void respond(i.id, "accepted")}
+                  <PendingActionButton
+                    type="button"
+                    onClick={() => respond(i.id, "accepted")}
+                    pendingLabel="Accepting…"
+                    disabled={pendingInvitations.has(i.id)}
                     className="rounded-lg bg-[#2d8242] px-4 py-2 text-xs font-bold text-white"
                   >
                     Accept
-                  </button>
-                  <button
-                    onClick={() => void respond(i.id, "declined")}
+                  </PendingActionButton>
+                  <PendingActionButton
+                    type="button"
+                    onClick={() => respond(i.id, "declined")}
+                    pendingLabel="Declining…"
+                    disabled={pendingInvitations.has(i.id)}
                     className="rounded-lg border border-[#efcaca] px-4 py-2 text-xs font-bold text-[#b42318]"
                   >
                     Decline
-                  </button>
+                  </PendingActionButton>
                 </div>
               ) : i.status === "accepted" ? (
                 <>

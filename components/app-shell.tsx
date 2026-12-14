@@ -22,6 +22,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { AdminDemoBanner } from "@/components/admin-demo-mode";
+import { BrandLogo } from "@/components/brand-logo";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import { NotificationDock } from "@/components/notification-dock";
 const adminLinks = [
@@ -61,8 +63,8 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
       <div className="min-h-screen">
         <header className="border-b border-[var(--line)] bg-white">
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-            <Link href="/" className="font-extrabold tracking-tight text-[var(--ink)]">
-              SolarShare<span className="text-[var(--brand)]">X</span>
+            <Link href="/" className="inline-flex items-center">
+              <BrandLogo className="h-5 w-auto" />
             </Link>
             <nav className="flex items-center gap-3 text-xs font-semibold sm:gap-5 sm:text-sm">
               <Link href="/operator" className="hidden text-[var(--muted)] sm:inline">
@@ -86,13 +88,10 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
   const nav = (
     <>
       <div className="border-b border-[#edf1ed] p-5">
-        <Link href="/admin" className="flex items-center gap-2 text-sm font-extrabold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#173c2b] text-xs text-white">
-            S
-          </span>
-          SolarShare<span className="text-[#43a153]">X</span>
+        <Link href="/admin" className="flex items-center">
+          <BrandLogo className="h-5 w-auto" />
         </Link>
-        <p className="mt-1 pl-9 text-[9px] font-bold uppercase tracking-widest text-[#43a153]">
+        <p className="mt-1 text-[9px] font-bold uppercase tracking-widest text-[#43a153]">
           Admin operations
         </p>
       </div>
@@ -120,14 +119,14 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
             {logoutError}
           </p>
         )}
-        <button
-          type="button"
-          onClick={() => void logout()}
+        <PendingActionButton
+          onClick={logout}
+          pendingLabel="Logging out…"
           className="mt-3 flex w-full items-center gap-2 border border-[#dce6dc] px-3 py-2 text-xs font-bold text-[#435247] hover:bg-[#eef5ed]"
         >
           <LogOut size={15} aria-hidden="true" />
           Log out
-        </button>
+        </PendingActionButton>
       </div>
     </>
   );

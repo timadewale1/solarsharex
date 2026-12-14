@@ -5,6 +5,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { markNotificationRead } from "@/lib/booking-actions";
+import { PendingActionButton } from "@/components/pending-actions";
 export function NotificationCenter() {
   const [items, setItems] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
@@ -92,12 +93,14 @@ export function NotificationCenter() {
                 )}
               </div>
               {!i.read && (
-                <button
-                  onClick={() => void read(i.id)}
+                <PendingActionButton
+                  type="button"
+                  onClick={() => read(i.id)}
+                  pendingLabel="Marking read…"
                   className="shrink-0 text-[10px] font-bold text-[#28743b]"
                 >
                   Mark read
-                </button>
+                </PendingActionButton>
               )}
             </div>
           </div>

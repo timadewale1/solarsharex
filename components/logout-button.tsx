@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase/client";
+import { PendingActionButton } from "@/components/pending-actions";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -25,13 +26,13 @@ export function LogoutButton() {
           {error}
         </p>
       )}
-      <button
-        type="button"
-        onClick={() => void logout()}
+      <PendingActionButton
+        onClick={logout}
+        pendingLabel="Logging out…"
         className="w-full text-left text-xs font-bold text-[#b42318]"
       >
         Log out
-      </button>
+      </PendingActionButton>
     </div>
   );
 }

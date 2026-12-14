@@ -5,6 +5,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { LocationPicker } from "@/components/location-picker";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { submitOnboarding, updateWorkspaceProfile } from "@/lib/booking-actions";
 import { getFirebaseAuth, getFirebaseFirestore, getFirebaseStorage } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
@@ -316,10 +317,10 @@ export function WorkspaceProfileForm({
       </header>
 
       {editing ? (
-        <form
+        <PendingForm
           id="workspace-profile-form"
           ref={formRef}
-          onSubmit={(event) => void saveProfile(event)}
+          onSubmit={saveProfile}
           className="space-y-5"
         >
           <section className="rounded-2xl border border-[#dce6dc] bg-white p-5 shadow-sm sm:p-6">
@@ -504,26 +505,26 @@ export function WorkspaceProfileForm({
           )}
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
+            <PendingSubmitButton
               value="save"
               disabled={saving}
+              pendingLabel="Saving profile…"
               className="rounded-lg bg-[#2d8242] px-5 py-3 text-xs font-bold text-white disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save profile"}
-            </button>
+            </PendingSubmitButton>
             {canResubmit && (
-              <button
-                type="submit"
+              <PendingSubmitButton
                 value="resubmit"
                 disabled={saving}
+                pendingLabel="Saving and resubmitting verification…"
                 className="rounded-lg border border-[#2d8242] px-5 py-3 text-xs font-bold text-[#2d8242] disabled:opacity-50"
               >
                 Save and resubmit verification
-              </button>
+              </PendingSubmitButton>
             )}
           </div>
-        </form>
+        </PendingForm>
       ) : (
         <section className="rounded-2xl border border-[#dce6dc] bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center gap-4 border-b border-[#e8eee8] pb-5">

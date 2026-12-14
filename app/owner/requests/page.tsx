@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
+import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { claimServiceRequest } from "@/lib/booking-actions";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
@@ -207,14 +208,15 @@ export default function OwnerRequests() {
                     >
                       View details
                     </Link>
-                    <button
+                    <PendingActionButton
                       type="button"
-                      onClick={() => void claim(row)}
+                      onClick={() => claim(row)}
+                      pendingLabel="Claiming request…"
                       disabled={!selectedEquipment[row.id]}
                       className="rounded-lg bg-[#2d8242] px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Claim request
-                    </button>
+                    </PendingActionButton>
                   </div>
                 </article>
               );

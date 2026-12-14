@@ -3,6 +3,7 @@ import { useState } from "react";
 import { getMessaging, getToken } from "firebase/messaging";
 import { getFirebaseApp } from "@/lib/firebase/client";
 import { registerNotificationToken } from "@/lib/booking-actions";
+import { PendingActionButton } from "@/components/pending-actions";
 export function NotificationPermission() {
   const [state, setState] = useState("");
   async function enable() {
@@ -40,12 +41,14 @@ export function NotificationPermission() {
       <p className="mt-1 text-xs text-[#718078]">
         Get alerts for requests, invitations, schedule changes, and maintenance.
       </p>
-      <button
-        onClick={() => void enable()}
+      <PendingActionButton
+        type="button"
+        onClick={enable}
+        pendingLabel="Enabling notifications…"
         className="mt-4 rounded-lg bg-[#2d8242] px-4 py-2 text-xs font-bold text-white"
       >
         Enable notifications
-      </button>
+      </PendingActionButton>
       {state && (
         <p role="status" className="mt-3 text-xs text-[#52675a]">
           {state}

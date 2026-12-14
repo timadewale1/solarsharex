@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { browserLocalPersistence, setPersistence, signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { AuthFrame } from "@/components/auth-frame";
+import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import {
@@ -80,7 +81,7 @@ export default function SigninPage() {
   }
   return (
     <AuthFrame mode="signin">
-      <form onSubmit={submit} className="mt-8 space-y-4">
+      <PendingForm onSubmit={submit} className="mt-8 space-y-4">
         <label className="block text-xs font-bold">
           Email
           <input required name="email" type="email" className="auth-input" />
@@ -107,10 +108,13 @@ export default function SigninPage() {
           </span>
         </label>
         {msg && <p className="rounded-lg bg-[#fff5df] p-3 text-xs text-[#8f641a]">{msg}</p>}
-        <button className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white">
+        <PendingSubmitButton
+          pendingLabel="Signing in…"
+          className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white"
+        >
           Sign in →
-        </button>
-      </form>
+        </PendingSubmitButton>
+      </PendingForm>
       <p className="mt-3 text-center text-xs text-[#7a867d]">
         <Link href="/auth/reset-password" className="font-bold text-[#2d8242]">
           Forgot password?

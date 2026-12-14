@@ -81,6 +81,47 @@ describe("WalletDashboard", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows a pending state while a withdrawal is processing", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let finishWithdrawal!: (result: { payoutId: string }) => void;
+    mocks.requestWalletWithdrawal.mockReturnValue(
+      new Promise((resolve) => {
+        finishWithdrawal = resolve;
+      }),
+    );
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => root.render(<WalletDashboard />));
+    const amountInput = container.querySelector<HTMLInputElement>('input[type="number"]');
+    const withdrawButton = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("Withdraw"),
+    );
+    const form = withdrawButton?.closest("form");
+    const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!amountInput || !withdrawButton || !form || !setInputValue) {
+      throw new Error("The withdrawal form was not rendered.");
+    }
+
+    await act(async () => {
+      setInputValue.call(amountInput, "25");
+      amountInput.dispatchEvent(new Event("input", { bubbles: true }));
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(mocks.requestWalletWithdrawal).toHaveBeenCalledWith(2500);
+    expect(withdrawButton.disabled).toBe(true);
+    expect(withdrawButton.getAttribute("aria-busy")).toBe("true");
+    expect(withdrawButton.textContent).toContain("Requesting withdrawal…");
+
+    await act(async () => finishWithdrawal({ payoutId: "payout-1" }));
+    expect(withdrawButton.disabled).toBe(false);
+    expect(withdrawButton.textContent).toContain("Withdraw");
+
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
   it("offers a searchable bank-name selector instead of asking for a bank code", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     mocks.payoutAccount = null;
