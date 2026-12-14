@@ -15,9 +15,11 @@ const EmbeddedLocationMap = dynamic(() => import("@/components/embedded-location
 type IoTResult = {
   location: { latitude: number; longitude: number };
   status: "online" | "offline" | "unknown";
+  statusLabel: string;
   powerState: "on" | "off" | "unknown";
   acc: string;
   gsmSignal: string;
+  batteryPercent?: number;
   reportedAt?: string;
 };
 export default function NewEquipmentPage() {
@@ -109,9 +111,11 @@ export default function NewEquipmentPage() {
         iotTelemetry: {
           location: iot.location,
           status: iot.status,
+          statusLabel: iot.statusLabel,
           powerState: iot.powerState,
           acc: iot.acc,
           gsmSignal: iot.gsmSignal,
+          ...(iot.batteryPercent !== undefined ? { batteryPercent: iot.batteryPercent } : {}),
           ...(iot.reportedAt ? { reportedAt: iot.reportedAt } : {}),
           observedAt: new Date().toISOString(),
           source: "BAANOO IoT portal",

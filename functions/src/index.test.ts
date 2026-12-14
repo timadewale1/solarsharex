@@ -3,16 +3,30 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const profileRef = { get: vi.fn(), set: vi.fn() };
   const preferencesRef = { set: vi.fn() };
-  const equipmentRef = { id: "equipment-1", create: vi.fn() };
+  const equipmentRef = { id: "equipment-1", create: vi.fn(), get: vi.fn() };
+  const transaction = {
+    get: vi.fn(),
+    update: vi.fn(),
+    create: vi.fn(),
+  };
   const auth = {
     getUser: vi.fn().mockResolvedValue({ customClaims: {} }),
     setCustomUserClaims: vi.fn().mockResolvedValue(undefined),
   };
   const db = {
-    doc: vi.fn((path: string) => (path === "users/user-1" ? profileRef : preferencesRef)),
+    doc: vi.fn((path: string) =>
+      path === "users/user-1"
+        ? profileRef
+        : path.startsWith("equipment/")
+          ? equipmentRef
+          : preferencesRef,
+    ),
     collection: vi.fn(() => ({ doc: vi.fn(() => equipmentRef) })),
+    runTransaction: vi.fn((callback: (transaction: typeof mocks.transaction) => unknown) =>
+      callback(transaction),
+    ),
   };
-  return { profileRef, preferencesRef, equipmentRef, auth, db };
+  return { profileRef, preferencesRef, equipmentRef, transaction, auth, db };
 });
 
 vi.mock("firebase-admin/app", () => ({ initializeApp: vi.fn() }));
@@ -23,6 +37,7 @@ vi.mock("firebase-admin/firestore", () => ({
     delete: () => "delete-field",
     serverTimestamp: () => "server-time",
   },
+  Timestamp: { fromDate: (date: Date) => ({ toMillis: () => date.getTime() }) },
   getFirestore: () => mocks.db,
 }));
 vi.mock("firebase-admin/messaging", () => ({ getMessaging: vi.fn() }));
@@ -47,7 +62,7 @@ vi.mock("firebase-functions/v2/firestore", () => ({
 vi.mock("firebase-functions/logger", () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }));
 vi.mock("pdfkit", () => ({ default: class PDFDocument {} }));
 
-import { createEquipment, submitOnboarding } from "./index";
+import { createEquipment, refreshBaanoolEquipmentTelemetry, submitOnboarding } from "./index";
 
 describe("submitOnboarding", () => {
   beforeEach(() => {
@@ -124,6 +139,8 @@ describe("createEquipment", () => {
       powerState: "off",
       acc: "off",
       gsmSignal: "good",
+      statusLabel: "online",
+      batteryPercent: 100,
     },
   };
 
@@ -141,7 +158,15 @@ describe("createEquipment", () => {
     ).resolves.toEqual({ equipmentId: "equipment-1" });
 
     expect(mocks.equipmentRef.create).toHaveBeenCalledWith(
-      expect.objectContaining({ ownerId: "user-1", name: "Pump one" }),
+      expect.objectContaining({
+        ownerId: "user-1",
+        name: "Pump one",
+        iotTelemetry: expect.objectContaining({
+          status: "online",
+          statusLabel: "online",
+          batteryPercent: 100,
+        }),
+      }),
     );
   });
 
@@ -173,5 +198,58 @@ describe("createEquipment", () => {
     ).rejects.toMatchObject({ code: "invalid-argument" });
 
     expect(mocks.equipmentRef.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshBaanoolEquipmentTelemetry", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("persists the normalized status label and valid battery reading", async () => {
+    mocks.equipmentRef.get.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        ownerId: "user-1",
+        iotConnected: true,
+        iotDeviceName: "Pump one",
+      }),
+    });
+    mocks.transaction.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ ownerId: "user-1", iotTelemetry: { powerState: "off" } }),
+    });
+
+    await expect(
+      (refreshBaanoolEquipmentTelemetry as unknown as (request: unknown) => Promise<unknown>)({
+        auth: {
+          uid: "user-1",
+          token: { role: "asset_owner", verificationStatus: "approved" },
+        },
+        data: {
+          equipmentId: "equipment-1",
+          iotTelemetry: {
+            location: { latitude: 12, longitude: 8.5 },
+            status: "online",
+            statusLabel: "online",
+            batteryPercent: 100,
+            powerState: "off",
+            acc: "Turn off",
+            gsmSignal: "Strong",
+          },
+        },
+      }),
+    ).resolves.toEqual({ equipmentId: "equipment-1", refreshed: true });
+
+    expect(mocks.transaction.update).toHaveBeenCalledWith(
+      mocks.equipmentRef,
+      expect.objectContaining({
+        iotTelemetry: expect.objectContaining({
+          status: "online",
+          statusLabel: "online",
+          batteryPercent: 100,
+        }),
+      }),
+    );
   });
 });

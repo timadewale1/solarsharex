@@ -6,9 +6,11 @@ export type AssetConnectivity = "online" | "offline" | "not_connected";
 export interface AssetIoTTelemetry {
   location: { latitude: number; longitude: number };
   status: "online" | "offline" | "unknown";
+  statusLabel?: string;
   powerState: "on" | "off" | "unknown";
   acc: string;
   gsmSignal: string;
+  batteryPercent?: number;
   observedAt: string;
   reportedAt?: string;
   source: string;

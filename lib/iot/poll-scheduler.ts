@@ -1,4 +1,4 @@
-const POLL_INTERVAL_MS = 60_000;
+const POLL_INTERVAL_MS = 30_000;
 
 export function startIoTPolling(poll: () => Promise<void>): () => void {
   let inFlight = false;

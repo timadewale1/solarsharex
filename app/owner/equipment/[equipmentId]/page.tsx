@@ -7,6 +7,7 @@ import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore"
 import { OwnerShell } from "@/components/owner-shell";
 import { EquipmentImage } from "@/components/equipment-image";
 import { PendingActionButton } from "@/components/pending-actions";
+import { IoTDeviceReadings } from "@/components/iot-telemetry-panel";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import {
   refreshBaanoolEquipmentTelemetry,
@@ -222,6 +223,10 @@ export default function LiveEquipmentDetails() {
                   <p className="mt-2 text-sm font-bold capitalize">
                     {item.iotTelemetry?.powerState || "unknown"}
                   </p>
+                  <IoTDeviceReadings
+                    statusLabel={item.iotTelemetry?.statusLabel ?? item.iotTelemetry?.status}
+                    batteryPercent={item.iotTelemetry?.batteryPercent}
+                  />
                   {item.iotConnected && (
                     <PendingActionButton
                       type="button"

@@ -1,6 +1,36 @@
 import React from "react";
 import type { AssetIoTTelemetry } from "@/types/asset";
 
+export function IoTDeviceReadings({
+  statusLabel,
+  batteryPercent,
+}: {
+  statusLabel?: string;
+  batteryPercent?: number | null;
+}) {
+  const status = statusLabel?.trim() || "Not reported";
+  const battery =
+    typeof batteryPercent === "number" &&
+    Number.isFinite(batteryPercent) &&
+    batteryPercent >= 0 &&
+    batteryPercent <= 100
+      ? `${batteryPercent}%`
+      : "Not reported";
+
+  return (
+    <dl className="mt-4 grid grid-cols-2 gap-3">
+      <div className="rounded-lg bg-[#f1f7ef] p-4">
+        <dt className="text-[10px] uppercase text-[#718078]">IoT device status</dt>
+        <dd className="mt-2 text-sm font-bold capitalize">{status}</dd>
+      </div>
+      <div className="rounded-lg bg-[#f1f7ef] p-4">
+        <dt className="text-[10px] uppercase text-[#718078]">Battery</dt>
+        <dd className="mt-2 text-sm font-bold">{battery}</dd>
+      </div>
+    </dl>
+  );
+}
+
 export function IoTTelemetryPanel({
   telemetry,
   isTestAsset = false,
@@ -41,7 +71,7 @@ export function IoTTelemetryPanel({
         )}
       </div>
       <dl
-        className={`mt-4 grid gap-3 ${compact ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-5"}`}
+        className={`mt-4 grid gap-3 ${compact ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-4"}`}
       >
         <div className="rounded-lg bg-[#f1f7ef] p-4">
           <dt className="text-[10px] uppercase text-[#718078]">Location</dt>
@@ -55,10 +85,6 @@ export function IoTTelemetryPanel({
           >
             View map
           </a>
-        </div>
-        <div className="rounded-lg bg-[#f1f7ef] p-4">
-          <dt className="text-[10px] uppercase text-[#718078]">IoT status</dt>
-          <dd className="mt-2 text-sm font-bold capitalize">{telemetry.status}</dd>
         </div>
         <div className="rounded-lg bg-[#f1f7ef] p-4">
           <dt className="text-[10px] uppercase text-[#718078]">Equipment power</dt>
@@ -77,6 +103,10 @@ export function IoTTelemetryPanel({
           </>
         )}
       </dl>
+      <IoTDeviceReadings
+        statusLabel={telemetry.statusLabel ?? telemetry.status}
+        batteryPercent={telemetry.batteryPercent}
+      />
       <p className="mt-3 text-xs text-[#718078]">
         {telemetry.reportedAt
           ? `Device report time: ${telemetry.reportedAt}`

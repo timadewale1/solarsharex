@@ -181,6 +181,32 @@ function text(v: unknown, field: string, max: number, optional = false): string 
     throw new HttpsError("invalid-argument", `Invalid ${field}.`);
   return v.trim();
 }
+function baanoolStatusFields(telemetry: Record<string, unknown>) {
+  const status =
+    telemetry.status === "online" || telemetry.status === "offline" ? telemetry.status : "unknown";
+  const reportedLabel = text(telemetry.statusLabel, "IoT status label", 80, true);
+  const statusLabel =
+    status === "online"
+      ? "online"
+      : status === "offline"
+        ? reportedLabel && /^offline\b/i.test(reportedLabel)
+          ? reportedLabel
+          : "offline"
+        : "unknown";
+  const batteryPercent =
+    typeof telemetry.batteryPercent === "number" &&
+    Number.isFinite(telemetry.batteryPercent) &&
+    telemetry.batteryPercent >= 0 &&
+    telemetry.batteryPercent <= 100
+      ? telemetry.batteryPercent
+      : undefined;
+
+  return {
+    status,
+    statusLabel,
+    ...(batteryPercent !== undefined ? { batteryPercent } : {}),
+  };
+}
 function serviceInput(raw: unknown) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw new HttpsError("invalid-argument", "Request body is invalid.");
@@ -1869,10 +1895,7 @@ export const createEquipment = onCall({ region: "us-central1" }, async (request)
       : { operatorId: null, operatorName: null, ownerOperated: true }),
     iotTelemetry: {
       location: { latitude, longitude },
-      status:
-        telemetry.status === "online" || telemetry.status === "offline"
-          ? telemetry.status
-          : "unknown",
+      ...baanoolStatusFields(telemetry),
       powerState:
         telemetry.powerState === "on" || telemetry.powerState === "off"
           ? telemetry.powerState
@@ -2014,10 +2037,7 @@ export const refreshBaanoolEquipmentTelemetry = onCall(
       location: nowAddress,
       iotTelemetry: {
         location: { latitude, longitude },
-        status:
-          telemetry.status === "online" || telemetry.status === "offline"
-            ? telemetry.status
-            : "unknown",
+        ...baanoolStatusFields(telemetry),
         powerState:
           telemetry.powerState === "on" || telemetry.powerState === "off"
             ? telemetry.powerState

@@ -15,11 +15,59 @@ describe("parseBaanoolDeviceText", () => {
     expect(parseBaanoolDeviceText(text)).toEqual({
       location: { latitude: 7.531365, longitude: 8.999344 },
       status: "offline",
+      statusLabel: "offline",
       powerState: "off",
       acc: "Turn off (1hours+)",
       gsmSignal: "Weak",
       reportedAt: "2026-11-19 14:59:26",
     });
+  });
+
+  it("maps still to online and extracts a valid battery percentage", () => {
+    const text = [
+      "Device name: Pump 1",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: still",
+      "ACC: Turn on",
+      "gsm: Strong",
+      "Battery: 100",
+    ].join("\n");
+
+    expect(parseBaanoolDeviceText(text)).toMatchObject({
+      status: "online",
+      statusLabel: "online",
+      powerState: "on",
+      batteryPercent: 100,
+    });
+  });
+
+  it("preserves the offline duration in the displayed status label", () => {
+    const text = [
+      "Device name: Pump 1",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: offline (20hours+)",
+      "ACC: Turn off",
+      "gsm: Weak",
+    ].join("\n");
+
+    expect(parseBaanoolDeviceText(text)).toMatchObject({
+      status: "offline",
+      statusLabel: "offline (20hours+)",
+    });
+  });
+
+  it("omits a battery percentage when it is missing or out of range", () => {
+    const withoutBattery = [
+      "Device name: Pump 1",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: still",
+      "ACC: Turn on",
+      "gsm: Strong",
+    ].join("\n");
+    const outsideRange = `${withoutBattery}\nBattery: 101`;
+
+    expect(parseBaanoolDeviceText(withoutBattery)).not.toHaveProperty("batteryPercent");
+    expect(parseBaanoolDeviceText(outsideRange)).not.toHaveProperty("batteryPercent");
   });
 
   it("fails explicitly when the selected device does not expose all required fields", () => {

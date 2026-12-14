@@ -6,14 +6,14 @@ afterEach(() => {
 });
 
 describe("startIoTPolling", () => {
-  it("runs immediately and again after one minute", async () => {
+  it("runs immediately and again after 30 seconds", async () => {
     vi.useFakeTimers();
     const poll = vi.fn().mockResolvedValue(undefined);
 
     const stop = startIoTPolling(poll);
     expect(poll).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(59_999);
+    await vi.advanceTimersByTimeAsync(29_999);
     expect(poll).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(1);
@@ -32,11 +32,11 @@ describe("startIoTPolling", () => {
     );
 
     const stop = startIoTPolling(poll);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(poll).toHaveBeenCalledTimes(1);
 
     finishPoll();
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(poll).toHaveBeenCalledTimes(2);
     stop();
   });
