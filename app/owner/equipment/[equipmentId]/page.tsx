@@ -293,8 +293,7 @@ export default function LiveEquipmentDetails() {
                   <div>
                     <h3 className="font-extrabold">Work log</h3>
                     <p className="mt-1 text-xs text-[#718078]">
-                      Separate power sessions with start location and elapsed runtime. Times begin
-                      when the signed-in workspace observes each power change.
+                      Separate power sessions with start location and elapsed runtime.
                     </p>
                   </div>
                   <span className="rounded-full bg-[#eef5ed] px-2 py-1 text-[10px] font-bold text-[#28743b]">
