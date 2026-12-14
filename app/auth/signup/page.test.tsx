@@ -89,6 +89,7 @@ describe("SignupPage email verification", () => {
     expect(mocks.recordLegalConsent.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.sendEmailVerification.mock.invocationCallOrder[0],
     );
+    expect(mocks.recordLegalConsent).toHaveBeenCalledWith("operator");
     expect(mocks.setPersistence).toHaveBeenCalledWith({}, { type: "LOCAL" });
     expect(mocks.setPersistence.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.createUserWithEmailAndPassword.mock.invocationCallOrder[0],

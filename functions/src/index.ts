@@ -92,27 +92,50 @@ export const recordLegalConsent = onCall({ region: "us-central1" }, async (reque
       "The Terms and Privacy Policy changed. Review them and accept the current versions.",
     );
   }
+  const requestedRole = data?.role;
+  if (
+    requestedRole !== undefined &&
+    requestedRole !== "asset_owner" &&
+    requestedRole !== "operator" &&
+    requestedRole !== "booking_agent"
+  ) {
+    throw new HttpsError("invalid-argument", "Choose a supported signup role.");
+  }
 
   const profileRef = db.doc(`users/${auth.uid}`);
   await db.runTransaction(async (transaction) => {
     const profile = await transaction.get(profileRef);
-    const existing = profile.data()?.legalConsent as
+    const profileData = profile.data();
+    const existingRole = profileData?.role;
+    if (requestedRole && existingRole && existingRole !== requestedRole) {
+      throw new HttpsError("permission-denied", "Your account role cannot be changed here.");
+    }
+
+    const existing = profileData?.legalConsent as
       { termsVersion?: unknown; privacyVersion?: unknown; acceptedAt?: unknown } | undefined;
-    if (
+    const hasCurrentConsent =
       existing?.termsVersion === LEGAL_POLICY_VERSIONS.terms &&
       existing?.privacyVersion === LEGAL_POLICY_VERSIONS.privacy &&
-      existing.acceptedAt
-    ) {
-      return;
-    }
+      Boolean(existing.acceptedAt);
+    if (hasCurrentConsent && !requestedRole) return;
+
+    const updatedAt = FieldValue.serverTimestamp();
     transaction.set(
       profileRef,
       {
-        legalConsent: buildLegalConsentRecord(FieldValue.serverTimestamp()),
-        updatedAt: FieldValue.serverTimestamp(),
+        ...(requestedRole ? { role: requestedRole } : {}),
+        ...(!hasCurrentConsent ? { legalConsent: buildLegalConsentRecord(updatedAt) } : {}),
+        updatedAt,
       },
       { merge: true },
     );
+    if (requestedRole) {
+      transaction.set(
+        db.doc(`users/${auth.uid}/preferences/workspace`),
+        { role: requestedRole, updatedAt },
+        { merge: true },
+      );
+    }
   });
   return {
     termsVersion: LEGAL_POLICY_VERSIONS.terms,

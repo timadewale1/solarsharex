@@ -6,10 +6,12 @@ export const LEGAL_POLICY_VERSIONS = {
   privacy: "2026-12-13-v1",
 } as const;
 
-export async function recordLegalConsent() {
+export type SignupRole = "asset_owner" | "operator" | "booking_agent";
+
+export async function recordLegalConsent(role: SignupRole) {
   const record = httpsCallable<
-    typeof LEGAL_POLICY_VERSIONS,
+    typeof LEGAL_POLICY_VERSIONS & { role: SignupRole },
     { termsVersion: string; privacyVersion: string; recorded: boolean }
   >(getFirebaseFunctions(), "recordLegalConsent");
-  return (await record(LEGAL_POLICY_VERSIONS)).data;
+  return (await record({ ...LEGAL_POLICY_VERSIONS, role })).data;
 }

@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const profileRef = { get: vi.fn(), set: vi.fn() };
   const preferencesRef = { set: vi.fn() };
+  const workspaceRef = { set: vi.fn() };
   const equipmentRef = { id: "equipment-1", create: vi.fn(), get: vi.fn() };
   const transaction = {
     get: vi.fn(),
     update: vi.fn(),
     create: vi.fn(),
+    set: vi.fn(),
   };
   const auth = {
     getUser: vi.fn().mockResolvedValue({ customClaims: {} }),
@@ -17,16 +19,18 @@ const mocks = vi.hoisted(() => {
     doc: vi.fn((path: string) =>
       path === "users/user-1"
         ? profileRef
-        : path.startsWith("equipment/")
-          ? equipmentRef
-          : preferencesRef,
+        : path === "users/user-1/preferences/workspace"
+          ? workspaceRef
+          : path.startsWith("equipment/")
+            ? equipmentRef
+            : preferencesRef,
     ),
     collection: vi.fn(() => ({ doc: vi.fn(() => equipmentRef) })),
     runTransaction: vi.fn((callback: (transaction: typeof mocks.transaction) => unknown) =>
       callback(transaction),
     ),
   };
-  return { profileRef, preferencesRef, equipmentRef, transaction, auth, db };
+  return { profileRef, preferencesRef, workspaceRef, equipmentRef, transaction, auth, db };
 });
 
 vi.mock("firebase-admin/app", () => ({ initializeApp: vi.fn() }));
@@ -62,7 +66,74 @@ vi.mock("firebase-functions/v2/firestore", () => ({
 vi.mock("firebase-functions/logger", () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }));
 vi.mock("pdfkit", () => ({ default: class PDFDocument {} }));
 
-import { createEquipment, refreshBaanoolEquipmentTelemetry, submitOnboarding } from "./index";
+import {
+  createEquipment,
+  recordLegalConsent,
+  refreshBaanoolEquipmentTelemetry,
+  submitOnboarding,
+} from "./index";
+
+describe("recordLegalConsent", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("persists the selected signup role even when consent is already recorded", async () => {
+    mocks.transaction.get.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        role: undefined,
+        legalConsent: {
+          termsVersion: "2026-12-13-v1",
+          privacyVersion: "2026-12-13-v1",
+          acceptedAt: "accepted",
+        },
+      }),
+    });
+
+    await expect(
+      (recordLegalConsent as unknown as (request: unknown) => Promise<unknown>)({
+        auth: { uid: "user-1", token: {} },
+        data: {
+          terms: "2026-12-13-v1",
+          privacy: "2026-12-13-v1",
+          role: "operator",
+        },
+      }),
+    ).resolves.toMatchObject({ recorded: true });
+
+    expect(mocks.transaction.set).toHaveBeenCalledWith(
+      mocks.profileRef,
+      expect.objectContaining({ role: "operator" }),
+      { merge: true },
+    );
+    expect(mocks.transaction.set).toHaveBeenCalledWith(
+      mocks.workspaceRef,
+      expect.objectContaining({ role: "operator" }),
+      { merge: true },
+    );
+  });
+
+  it("rejects changing an existing signup role", async () => {
+    mocks.transaction.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ role: "asset_owner" }),
+    });
+
+    await expect(
+      (recordLegalConsent as unknown as (request: unknown) => Promise<unknown>)({
+        auth: { uid: "user-1", token: {} },
+        data: {
+          terms: "2026-12-13-v1",
+          privacy: "2026-12-13-v1",
+          role: "operator",
+        },
+      }),
+    ).rejects.toMatchObject({ code: "permission-denied" });
+
+    expect(mocks.transaction.set).not.toHaveBeenCalled();
+  });
+});
 
 describe("submitOnboarding", () => {
   beforeEach(() => {

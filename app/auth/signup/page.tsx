@@ -67,14 +67,14 @@ export default function SignupPage() {
         setCreatedUser(user);
       }
       await updateProfile(user, { displayName: fullName });
-      await recordLegalConsent();
-      const verificationPath = buildEmailVerificationPath(effectiveRole, inviteToken);
       window.localStorage.setItem(emailVerificationRoleKey(user.uid), effectiveRole);
       if (inviteToken) {
         window.localStorage.setItem(emailVerificationInviteKey(user.uid), inviteToken);
       } else {
         window.localStorage.removeItem(emailVerificationInviteKey(user.uid));
       }
+      await recordLegalConsent(effectiveRole);
+      const verificationPath = buildEmailVerificationPath(effectiveRole, inviteToken);
       try {
         await sendEmailVerification(user);
       } catch (error) {
@@ -88,7 +88,7 @@ export default function SignupPage() {
       console.error("Signup failed", error);
       setMsg(
         signupUser
-          ? "Your account was created, but we couldn't save your consent yet. Submit again to retry."
+          ? "Your account was created, but we couldn't finish setting it up yet. Submit again to retry."
           : mapFirebaseErrorMessage(error, "auth"),
       );
     }
@@ -116,7 +116,7 @@ export default function SignupPage() {
             name="role"
             required
             value={effectiveRole}
-            disabled={Boolean(inviteToken)}
+            disabled={Boolean(inviteToken || createdUser)}
             onChange={(event) => setRole(event.target.value as SignupRole)}
             className="auth-input cursor-pointer border-[#c9d8ca] bg-white text-[#173c2b] shadow-sm focus:border-[#2d8242] focus:ring-2 focus:ring-[#2d8242]/15"
           >
@@ -207,10 +207,10 @@ export default function SignupPage() {
         </label>
         {msg && <p className="rounded-lg bg-[#fff5df] p-3 text-xs text-[#8f641a]">{msg}</p>}
         <PendingSubmitButton
-          pendingLabel={createdUser ? "Retrying consent record…" : "Creating account…"}
+          pendingLabel={createdUser ? "Retrying account setup…" : "Creating account…"}
           className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white"
         >
-          {createdUser ? "Retry consent record →" : "Create account →"}
+          {createdUser ? "Retry account setup →" : "Create account →"}
         </PendingSubmitButton>
       </PendingForm>
       <p className="mt-6 text-center text-xs text-[#7a867d]">
