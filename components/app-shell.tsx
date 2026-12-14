@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { AdminDemoBanner } from "@/components/admin-demo-mode";
 import { getFirebaseAuth } from "@/lib/firebase/client";
+import { NotificationDock } from "@/components/notification-dock";
 const adminLinks = [
   ["Overview", "/admin", LayoutDashboard],
   ["Users", "/admin/users", UsersRound],
@@ -164,18 +165,21 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
             </button>
             <h1 className="text-lg font-extrabold">Super-admin workspace</h1>
           </div>
-          {path === "/admin" && (
-            <button
-              type="button"
-              onClick={() => {
-                if (window.history.length > 1) router.back();
-                else router.push("/admin");
-              }}
-              className="border border-[#dce6dc] px-3 py-2 text-xs font-bold text-[#435247] hover:bg-[#eef5ed]"
-            >
-              Back
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            <NotificationDock href="/admin/notifications" />
+            {path === "/admin" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.history.length > 1) router.back();
+                  else router.push("/admin");
+                }}
+                className="border border-[#dce6dc] px-3 py-2 text-xs font-bold text-[#435247] hover:bg-[#eef5ed]"
+              >
+                Back
+              </button>
+            )}
+          </div>
         </header>
         <AdminDemoBanner />
         <div className="mx-auto max-w-[1500px] p-4 sm:p-6 lg:p-8">{children}</div>

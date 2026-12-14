@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Mail,
   Menu,
+  Bell,
   Settings,
   Tractor,
   UsersRound,
@@ -22,6 +23,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { ProfileName } from "@/components/profile-name";
 import { VerificationBanner } from "@/components/verification-banner";
 import { IoTOwnerPoll } from "@/components/iot-owner-poll";
+import { NotificationDock } from "@/components/notification-dock";
 const links = [
   ["Overview", "/owner", LayoutDashboard],
   ["Request queue", "/owner/requests", Inbox],
@@ -29,6 +31,7 @@ const links = [
   ["Operators", "/owner/operators", UsersRound],
   ["Invitations", "/owner/invitations", Mail],
   ["Messages", "/owner/messages", Mail],
+  ["Notifications", "/owner/notifications", Bell],
   ["Agreements", "/owner/agreements", FileSignature],
   ["Jobs & bookings", "/owner/jobs", CalendarDays],
   ["Earnings", "/owner/earnings", CircleDollarSign],
@@ -125,7 +128,10 @@ export function OwnerShell({
               <h1 className="text-lg font-extrabold">{title}</h1>
             </div>
           </div>
-          <ProfileAvatar initials="TA" className="h-8 w-8" />
+          <div className="flex items-center gap-3">
+            <NotificationDock href="/owner/notifications" />
+            <ProfileAvatar initials="TA" className="h-8 w-8" />
+          </div>
         </header>
         <div className="mx-auto max-w-[1500px] space-y-4 p-4 sm:p-6 lg:p-8">
           <VerificationBanner />

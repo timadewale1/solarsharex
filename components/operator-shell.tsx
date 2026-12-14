@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Mail,
   Menu,
+  Bell,
   Settings,
   Tractor,
   X,
@@ -18,6 +19,7 @@ import { ProfileAvatar } from "@/components/profile-avatar";
 import { LogoutButton } from "@/components/logout-button";
 import { ProfileName } from "@/components/profile-name";
 import { VerificationBanner } from "@/components/verification-banner";
+import { NotificationDock } from "@/components/notification-dock";
 const links = [
   ["Overview", "/operator", LayoutDashboard],
   ["My equipment", "/operator/equipment", Tractor],
@@ -27,6 +29,7 @@ const links = [
   ["Earnings", "/operator/earnings", CircleDollarSign],
   ["Maintenance", "/operator/maintenance", Hammer],
   ["Messages", "/operator/messages", Mail],
+  ["Notifications", "/operator/notifications", Bell],
   ["Settings", "/operator/settings", Settings],
 ] as const;
 export function OperatorShell({
@@ -117,7 +120,10 @@ export function OperatorShell({
               <h1 className="text-lg font-extrabold">{title}</h1>
             </div>
           </div>
-          <ProfileAvatar initials="IS" />
+          <div className="flex items-center gap-3">
+            <NotificationDock href="/operator/notifications" />
+            <ProfileAvatar initials="IS" />
+          </div>
         </header>
         <div className="mx-auto max-w-[1400px] space-y-4 p-4 sm:p-6 lg:p-8">
           <VerificationBanner />

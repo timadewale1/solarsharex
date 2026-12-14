@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   ClipboardList,
   FilePlus2,
+  Bell,
   LayoutDashboard,
   Menu,
   MessageSquare,
@@ -17,12 +18,14 @@ import { ProfileAvatar } from "@/components/profile-avatar";
 import { LogoutButton } from "@/components/logout-button";
 import { ProfileName } from "@/components/profile-name";
 import { VerificationBanner } from "@/components/verification-banner";
+import { NotificationDock } from "@/components/notification-dock";
 const links = [
   ["Overview", "/booking", LayoutDashboard],
   ["Farmer intake", "/booking/farmers", UsersRound],
   ["New request", "/booking/requests/new", FilePlus2],
   ["Orders", "/booking/orders", ClipboardList],
   ["Messages", "/booking/messages", MessageSquare],
+  ["Notifications", "/booking/notifications", Bell],
   ["Earnings", "/booking/earnings", WalletCards],
   ["Settings", "/booking/settings", Settings],
 ] as const;
@@ -111,7 +114,8 @@ export function BookingShell({
             </p>
             <h1 className="text-lg font-extrabold">{title}</h1>
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            <NotificationDock href="/booking/notifications" />
             <ProfileAvatar initials="AI" />
           </div>
         </header>
