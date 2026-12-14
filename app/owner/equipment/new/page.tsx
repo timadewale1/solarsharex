@@ -80,6 +80,8 @@ export default function NewEquipmentPage() {
     setMsg("");
     try {
       if (!iot) throw new Error("Connect an IoT device before saving equipment.");
+      const name = equipmentName.trim();
+      if (!name) throw new Error("Enter the equipment name before saving.");
       const uid = getFirebaseAuth().currentUser?.uid,
         img = f.get("image") as File,
         proof = f.get("ownershipProof") as File;
@@ -91,9 +93,8 @@ export default function NewEquipmentPage() {
       };
       const imageUrl = await up(img, "image"),
         ownershipProofUrl = await up(proof, "ownership-proof");
-      const equipmentName = String(f.get("name")).trim();
       const result = await createEquipment({
-        name: equipmentName,
+        name,
         type: String(f.get("type")),
         pricePerHectareNgn: Number(f.get("pricePerHectareNgn")),
         specification: String(f.get("specification")),
@@ -102,7 +103,7 @@ export default function NewEquipmentPage() {
           : `IoT location (${iot.location.latitude.toFixed(6)}, ${iot.location.longitude.toFixed(6)})`,
         latitude: iot.location.latitude,
         longitude: iot.location.longitude,
-        iotDeviceName: equipmentName,
+        iotDeviceName: name,
         iotConnected: true,
         iotTelemetry: {
           location: iot.location,
@@ -128,7 +129,7 @@ export default function NewEquipmentPage() {
         try {
           const invitation = await createExternalOperatorInvitation({
             equipmentId: result.equipmentId,
-            equipmentName,
+            equipmentName: name,
             location: iotAddress || undefined,
           });
           const absoluteUrl = `${window.location.origin}${invitation.inviteUrl}`;

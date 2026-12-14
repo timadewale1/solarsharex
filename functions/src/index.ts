@@ -1797,6 +1797,8 @@ export const createEquipment = onCall({ region: "us-central1" }, async (request)
   await requireRoleWithProfileFallback(auth, ["asset_owner"]);
   const data = request.data as Record<string, unknown>;
   const name = text(data.name, "equipment name", 160)!;
+  if (["null", "undefined"].includes(name.toLowerCase()))
+    throw new HttpsError("invalid-argument", "Enter a valid equipment name.");
   const type = text(data.type, "equipment type", 80)!;
   let pricePerHectareNgn: number;
   try {
@@ -1830,6 +1832,8 @@ export const createEquipment = onCall({ region: "us-central1" }, async (request)
           : null;
   }
   const iotDeviceName = text(data.iotDeviceName, "IoT device name", 160)!;
+  if (["null", "undefined"].includes(iotDeviceName.toLowerCase()))
+    throw new HttpsError("invalid-argument", "Enter a valid IoT device name.");
   if (data.iotConnected !== true)
     throw new HttpsError("failed-precondition", "Connect an IoT device before saving equipment.");
   const latitude = Number(data.latitude);

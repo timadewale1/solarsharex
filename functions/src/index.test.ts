@@ -160,4 +160,18 @@ describe("createEquipment", () => {
 
     expect(mocks.equipmentRef.create).not.toHaveBeenCalled();
   });
+
+  it("rejects the string null instead of saving it as an equipment name", async () => {
+    await expect(
+      (createEquipment as unknown as (request: unknown) => Promise<unknown>)({
+        auth: {
+          uid: "user-1",
+          token: { role: "asset_owner", verificationStatus: "approved" },
+        },
+        data: { ...equipmentInput, name: "null", iotDeviceName: "null" },
+      }),
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+
+    expect(mocks.equipmentRef.create).not.toHaveBeenCalled();
+  });
 });

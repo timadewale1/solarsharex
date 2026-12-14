@@ -88,7 +88,7 @@ describe("NewEquipmentPage", () => {
           const values: Record<string, unknown> = {
             image: { size: 1, name: "pump.jpg" },
             ownershipProof: { size: 1, name: "receipt.pdf" },
-            name: "Pump one",
+            name: null,
             type: "Irrigation pump",
             pricePerHectareNgn: "4000",
             specification: "Model X",
@@ -133,6 +133,9 @@ describe("NewEquipmentPage", () => {
 
     expect(saveButton.textContent).toContain("Saving equipment");
     expect(saveButton.disabled).toBe(true);
+    expect(mocks.createEquipment).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Pump one", iotDeviceName: "Pump one" }),
+    );
 
     await act(async () => resolveCreate({ equipmentId: "equipment-1" }));
     expect(mocks.push).toHaveBeenCalledWith("/owner/equipment/equipment-1");
