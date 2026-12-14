@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   pathname: "/owner/equipment",
   authStateChanged: vi.fn(),
+  firebaseIsConfigured: vi.fn(() => true),
   signOut: vi.fn(),
   replace: vi.fn(),
   authCallback: undefined as ((user: unknown) => void) | undefined,
@@ -32,7 +33,7 @@ vi.mock("firebase/firestore", () => ({
   getDoc: mocks.getDoc,
 }));
 vi.mock("@/lib/firebase/client", () => ({
-  firebaseIsConfigured: () => true,
+  firebaseIsConfigured: mocks.firebaseIsConfigured,
   getFirebaseAuth: () => ({}),
   getFirebaseFirestore: () => ({}),
 }));
@@ -48,6 +49,8 @@ describe("WorkspaceGuard", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
     mocks.authStateChanged.mockReset();
+    mocks.firebaseIsConfigured.mockReset();
+    mocks.firebaseIsConfigured.mockReturnValue(true);
     mocks.signOut.mockReset();
     mocks.signOut.mockResolvedValue(undefined);
     mocks.replace.mockReset();
@@ -226,6 +229,26 @@ describe("WorkspaceGuard", () => {
     await act(async () => mocks.authCallback?.(null));
 
     expect(container.textContent).not.toContain("Admin requests");
+    expect(mocks.replace).toHaveBeenCalledWith("/admin/login");
+
+    await act(async () => root.unmount());
+  });
+
+  it("routes admin pages to the dedicated login when Firebase is not configured", async () => {
+    mocks.pathname = "/admin";
+    mocks.firebaseIsConfigured.mockReturnValue(false);
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () =>
+      root.render(
+        <WorkspaceGuard>
+          <p>Admin dashboard</p>
+        </WorkspaceGuard>,
+      ),
+    );
+
+    expect(container.textContent).not.toContain("Admin dashboard");
     expect(mocks.replace).toHaveBeenCalledWith("/admin/login");
 
     await act(async () => root.unmount());

@@ -44,7 +44,7 @@ export function WorkspaceGuard({ children }: { children: React.ReactNode }) {
     setGuardState({ scope, status: "checking" });
     if (!firebaseIsConfigured()) {
       setGuardState({ scope, status: "unauthenticated" });
-      router.replace("/auth/signin");
+      router.replace(isAdminPath ? "/admin/login" : "/auth/signin");
       return () => {
         active = false;
       };
