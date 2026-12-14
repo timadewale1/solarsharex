@@ -144,6 +144,37 @@ function requireRole(auth: Parameters<typeof roleOf>[0], roles: Role[]) {
     );
   return role;
 }
+async function requireRoleWithProfileFallback(auth: Parameters<typeof roleOf>[0], roles: Role[]) {
+  const authenticated = requireAuth(auth);
+  if (
+    authenticated.token.role !== undefined &&
+    authenticated.token.verificationStatus !== undefined
+  )
+    return requireRole(authenticated, roles);
+
+  const profile = await db.doc(`users/${authenticated.uid}`).get();
+  const profileData = profile.data();
+  const role = authenticated.token.role ?? profileData?.role;
+  const verificationStatus =
+    authenticated.token.verificationStatus ?? profileData?.verificationStatus;
+  const effectiveAuth = {
+    ...authenticated,
+    token: {
+      ...authenticated.token,
+      role,
+      verificationStatus,
+    },
+  };
+  const authorizedRole = requireRole(effectiveAuth, roles);
+
+  const firebaseUser = await getAuth().getUser(authenticated.uid);
+  await getAuth().setCustomUserClaims(authenticated.uid, {
+    ...firebaseUser.customClaims,
+    role,
+    verificationStatus,
+  });
+  return authorizedRole;
+}
 function text(v: unknown, field: string, max: number, optional = false): string | undefined {
   if (optional && (v == null || (typeof v === "string" && !v.trim()))) return;
   if (typeof v !== "string" || !v.trim() || v.trim().length > max)
@@ -1763,7 +1794,7 @@ export const createFarmerProfile = onCall({ region: "us-central1" }, async (requ
 
 export const createEquipment = onCall({ region: "us-central1" }, async (request) => {
   const auth = requireAuth(request.auth);
-  requireRole(auth, ["asset_owner"]);
+  await requireRoleWithProfileFallback(auth, ["asset_owner"]);
   const data = request.data as Record<string, unknown>;
   const name = text(data.name, "equipment name", 160)!;
   const type = text(data.type, "equipment type", 80)!;

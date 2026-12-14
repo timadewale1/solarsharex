@@ -11,7 +11,6 @@ export function LogoutButton() {
   async function logout() {
     setError("");
     try {
-      window.localStorage.removeItem("solarsharex_session_expires_at");
       await signOut(getFirebaseAuth());
       router.replace("/auth/signin");
     } catch {

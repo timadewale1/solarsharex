@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const profileRef = { get: vi.fn(), set: vi.fn() };
   const preferencesRef = { set: vi.fn() };
+  const equipmentRef = { id: "equipment-1", create: vi.fn() };
   const auth = {
     getUser: vi.fn().mockResolvedValue({ customClaims: {} }),
     setCustomUserClaims: vi.fn().mockResolvedValue(undefined),
   };
   const db = {
     doc: vi.fn((path: string) => (path === "users/user-1" ? profileRef : preferencesRef)),
+    collection: vi.fn(() => ({ doc: vi.fn(() => equipmentRef) })),
   };
-  return { profileRef, preferencesRef, auth, db };
+  return { profileRef, preferencesRef, equipmentRef, auth, db };
 });
 
 vi.mock("firebase-admin/app", () => ({ initializeApp: vi.fn() }));
@@ -45,7 +47,7 @@ vi.mock("firebase-functions/v2/firestore", () => ({
 vi.mock("firebase-functions/logger", () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }));
 vi.mock("pdfkit", () => ({ default: class PDFDocument {} }));
 
-import { submitOnboarding } from "./index";
+import { createEquipment, submitOnboarding } from "./index";
 
 describe("submitOnboarding", () => {
   beforeEach(() => {
@@ -96,5 +98,66 @@ describe("submitOnboarding", () => {
         },
       }),
     ).rejects.toMatchObject({ code: "failed-precondition" });
+  });
+});
+
+describe("createEquipment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const equipmentInput = {
+    name: "Pump one",
+    type: "Irrigation pump",
+    pricePerHectareNgn: 4000,
+    specification: "Model X",
+    location: "Kano",
+    imageUrl: "https://example.com/image.jpg",
+    ownershipProofUrl: "https://example.com/proof.jpg",
+    iotDeviceName: "Pump one",
+    iotConnected: true,
+    latitude: 12.0,
+    longitude: 8.5,
+    iotTelemetry: {
+      location: { latitude: 12.0, longitude: 8.5 },
+      status: "online",
+      powerState: "off",
+      acc: "off",
+      gsmSignal: "good",
+    },
+  };
+
+  it("uses the approved owner profile when the auth token has no role claims", async () => {
+    mocks.profileRef.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ role: "asset_owner", verificationStatus: "approved" }),
+    });
+
+    await expect(
+      (createEquipment as unknown as (request: unknown) => Promise<unknown>)({
+        auth: { uid: "user-1", token: {} },
+        data: equipmentInput,
+      }),
+    ).resolves.toEqual({ equipmentId: "equipment-1" });
+
+    expect(mocks.equipmentRef.create).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: "user-1", name: "Pump one" }),
+    );
+  });
+
+  it("still rejects a non-owner profile when the auth token has no role claims", async () => {
+    mocks.profileRef.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ role: "operator", verificationStatus: "approved" }),
+    });
+
+    await expect(
+      (createEquipment as unknown as (request: unknown) => Promise<unknown>)({
+        auth: { uid: "user-1", token: {} },
+        data: equipmentInput,
+      }),
+    ).rejects.toMatchObject({ code: "permission-denied" });
+
+    expect(mocks.equipmentRef.create).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { browserLocalPersistence, setPersistence, signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { AuthFrame } from "@/components/auth-frame";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
@@ -21,8 +21,10 @@ export default function SigninPage() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     try {
+      const auth = getFirebaseAuth();
+      await setPersistence(auth, browserLocalPersistence);
       const cred = await signInWithEmailAndPassword(
-        getFirebaseAuth(),
+        auth,
         String(f.get("email")),
         String(f.get("password")),
       );
@@ -46,10 +48,6 @@ export default function SigninPage() {
         router.push(buildEmailVerificationPath(role, inviteToken));
         return;
       }
-      window.localStorage.setItem(
-        "solarsharex_session_expires_at",
-        String(Date.now() + 12 * 60 * 60 * 1000),
-      );
       if (role === "asset_owner") {
         void fetch("/api/iot/baanool", {
           method: "POST",

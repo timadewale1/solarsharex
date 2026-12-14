@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   signInWithEmailAndPassword: vi.fn(),
+  setPersistence: vi.fn(),
   getDoc: vi.fn(),
   replace: vi.fn(),
   push: vi.fn(),
@@ -16,6 +17,8 @@ const storage = {
 };
 
 vi.mock("firebase/auth", () => ({
+  browserLocalPersistence: { type: "LOCAL" },
+  setPersistence: mocks.setPersistence,
   signInWithEmailAndPassword: mocks.signInWithEmailAndPassword,
 }));
 
@@ -42,6 +45,8 @@ import SigninPage from "./page";
 describe("SigninPage email verification", () => {
   beforeEach(() => {
     mocks.signInWithEmailAndPassword.mockReset();
+    mocks.setPersistence.mockReset();
+    mocks.setPersistence.mockResolvedValue(undefined);
     mocks.getDoc.mockReset();
     mocks.push.mockReset();
     mocks.replace.mockReset();
@@ -72,6 +77,10 @@ describe("SigninPage email verification", () => {
     });
 
     expect(user.reload).toHaveBeenCalledOnce();
+    expect(mocks.setPersistence).toHaveBeenCalledWith({}, { type: "LOCAL" });
+    expect(mocks.setPersistence.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.signInWithEmailAndPassword.mock.invocationCallOrder[0],
+    );
     expect(mocks.push).toHaveBeenCalledWith("/auth/verify-email?role=operator");
 
     await act(async () => root.unmount());

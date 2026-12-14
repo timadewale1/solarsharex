@@ -25,6 +25,7 @@ export default function NewEquipmentPage() {
   const [iot, setIot] = useState<IoTResult | null>(null);
   const [iotAddress, setIotAddress] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [marketplaceLink, setMarketplaceLink] = useState("");
@@ -73,7 +74,10 @@ export default function NewEquipmentPage() {
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving) return;
     const f = new FormData(e.currentTarget);
+    setSaving(true);
+    setMsg("");
     try {
       if (!iot) throw new Error("Connect an IoT device before saving equipment.");
       const uid = getFirebaseAuth().currentUser?.uid,
@@ -147,13 +151,15 @@ export default function NewEquipmentPage() {
         }
         return;
       }
-      setMsg("Equipment added successfully. You can now review it in My equipment.");
+      router.push(`/owner/equipment/${result.equipmentId}`);
     } catch (error) {
       setMsg(
         error instanceof Error
           ? error.message
           : "Add both the equipment image and ownership proof, then try again.",
       );
+    } finally {
+      setSaving(false);
     }
   }
   return (
@@ -330,8 +336,12 @@ export default function NewEquipmentPage() {
                 Continue to create the operator invitation →
               </Link>
             )}
-            <button className="rounded-lg bg-[#2d8242] px-5 py-3 text-xs font-bold text-white">
-              Save equipment
+            <button
+              disabled={saving}
+              aria-busy={saving}
+              className="rounded-lg bg-[#2d8242] px-5 py-3 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-70"
+            >
+              {saving ? "Saving equipment…" : "Save equipment"}
             </button>
           </form>
         </div>

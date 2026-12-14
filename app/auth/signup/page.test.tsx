@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createUserWithEmailAndPassword: vi.fn(),
+  setPersistence: vi.fn(),
   updateProfile: vi.fn(),
   sendEmailVerification: vi.fn(),
   push: vi.fn(),
@@ -23,7 +24,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("firebase/auth", () => ({
+  browserLocalPersistence: { type: "LOCAL" },
   createUserWithEmailAndPassword: mocks.createUserWithEmailAndPassword,
+  setPersistence: mocks.setPersistence,
   updateProfile: mocks.updateProfile,
   sendEmailVerification: mocks.sendEmailVerification,
 }));
@@ -46,6 +49,8 @@ describe("SignupPage email verification", () => {
   beforeEach(() => {
     vi.stubGlobal("React", React);
     mocks.createUserWithEmailAndPassword.mockReset();
+    mocks.setPersistence.mockReset();
+    mocks.setPersistence.mockResolvedValue(undefined);
     mocks.updateProfile.mockReset();
     mocks.sendEmailVerification.mockReset();
     mocks.push.mockReset();
@@ -83,6 +88,10 @@ describe("SignupPage email verification", () => {
 
     expect(mocks.recordLegalConsent.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.sendEmailVerification.mock.invocationCallOrder[0],
+    );
+    expect(mocks.setPersistence).toHaveBeenCalledWith({}, { type: "LOCAL" });
+    expect(mocks.setPersistence.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.createUserWithEmailAndPassword.mock.invocationCallOrder[0],
     );
     expect(mocks.sendEmailVerification).toHaveBeenCalledWith(user);
     expect(mocks.push).toHaveBeenCalledWith("/auth/verify-email?role=operator&invite=invite-7");

@@ -49,7 +49,6 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
   const [logoutError, setLogoutError] = useState("");
   async function logout() {
     try {
-      window.localStorage.removeItem("solarsharex_session_expires_at");
       await signOut(getFirebaseAuth());
       router.replace("/auth/signin");
     } catch {

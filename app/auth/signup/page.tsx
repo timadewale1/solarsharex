@@ -3,7 +3,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
+  browserLocalPersistence,
   sendEmailVerification,
+  setPersistence,
   updateProfile,
 } from "firebase/auth";
 import { Eye, EyeOff } from "lucide-react";
@@ -52,8 +54,10 @@ export default function SignupPage() {
       const fullName = [firstName, lastName].filter(Boolean).join(" ");
       let user = signupUser;
       if (!user) {
+        const auth = getFirebaseAuth();
+        await setPersistence(auth, browserLocalPersistence);
         const credential = await createUserWithEmailAndPassword(
-          getFirebaseAuth(),
+          auth,
           String(f.get("email")),
           String(f.get("password")),
         );
