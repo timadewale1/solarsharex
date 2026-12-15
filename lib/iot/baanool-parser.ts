@@ -9,8 +9,35 @@ export type BaanoolTestTelemetry = {
   reportedAt?: string;
 };
 
+function normalizeDeviceName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/\u00a0/g, " ")
+    .replace(/[‐‑‒–—−]/g, "-")
+    .replace(/\s*-\s*/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function findDeviceStart(body: string, deviceName: string): number {
+  const expectedName = normalizeDeviceName(deviceName);
+  if (!expectedName) return -1;
+
+  for (const match of body.matchAll(/device\s*name\s*[:：]?\s*([^\r\n]+)/gi)) {
+    const actualName = normalizeDeviceName(match[1]);
+    const suffix = actualName.slice(expectedName.length);
+    const suffixBoundary = [" ", "(", "["].includes(suffix[0] ?? "");
+    if (actualName === expectedName || (actualName.startsWith(expectedName) && suffixBoundary)) {
+      return match.index ?? -1;
+    }
+  }
+
+  return -1;
+}
+
 export function parseBaanoolDeviceText(body: string, deviceName = "Pump 1"): BaanoolTestTelemetry {
-  const deviceStart = body.indexOf(`Device name: ${deviceName}`);
+  const deviceStart = findDeviceStart(body, deviceName);
   if (deviceStart < 0) throw new Error(`Could not find ${deviceName} in the BAANOO portal.`);
   const panel = body.slice(deviceStart, deviceStart + 3000);
   const locationMatch = panel.match(
