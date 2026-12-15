@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { error as logError } from "firebase-functions/logger";
 
 const mocks = vi.hoisted(() => {
   const scheduleState: { exists: boolean; status?: string } = { exists: false };
@@ -636,6 +637,55 @@ describe("pollConnectedBaanoolEquipment", () => {
       mocks.equipmentRef,
       expect.objectContaining({
         iotTelemetry: expect.objectContaining({ batteryPercent: 100, powerState: "off" }),
+      }),
+    );
+  });
+
+  it("logs the BAANOO device name and retry reason for Firebase poll failures", async () => {
+    mocks.equipmentQuery.get.mockResolvedValue({
+      docs: [
+        {
+          id: "equipment-1",
+          data: () => ({
+            ownerId: "user-1",
+            iotConnected: true,
+            iotDeviceName: "00001NA - 1.2HP",
+          }),
+        },
+      ],
+    });
+    mocks.idTokenRequest.mockResolvedValue({
+      status: 200,
+      data: {
+        requestId: "route-request-timeout",
+        results: [
+          {
+            equipmentId: "equipment-1",
+            errorCode: "transient_portal_error",
+            failureReason: "playwright_timeout",
+            failureStage: "device_selection",
+            retryable: true,
+          },
+        ],
+      },
+    });
+
+    const invoke = pollConnectedBaanoolEquipment as unknown as (request: {
+      data: Record<string, unknown>;
+    }) => Promise<void>;
+    await expect(invoke({ data: {} })).rejects.toThrow(
+      "BAANOO poll task contains retryable device failures.",
+    );
+
+    expect(logError).toHaveBeenCalledWith(
+      "BAANOO device poll failed",
+      expect.objectContaining({
+        requestId: "route-request-timeout",
+        equipmentId: "equipment-1",
+        iotDeviceName: "00001NA - 1.2HP",
+        errorCode: "transient_portal_error",
+        failureReason: "playwright_timeout",
+        failureStage: "device_selection",
       }),
     );
   });

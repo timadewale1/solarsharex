@@ -2279,11 +2279,22 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
           )
             ? result.errorCode
             : "device_error";
+          const failureReason =
+            typeof result.failureReason === "string" && result.failureReason.length <= 64
+              ? result.failureReason
+              : "unknown";
+          const failureStage =
+            typeof result.failureStage === "string" && result.failureStage.length <= 64
+              ? result.failureStage
+              : "unknown";
           logger.error("BAANOO device poll failed", {
             minuteKey,
             requestId,
             equipmentId: equipment.equipmentId,
+            iotDeviceName: equipment.equipmentName,
             errorCode,
+            failureReason,
+            failureStage,
           });
           if (result.retryable === true) hasRetryableDeviceFailure = true;
           continue;

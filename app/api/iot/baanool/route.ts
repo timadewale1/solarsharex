@@ -31,8 +31,26 @@ type PollDevice = {
   equipmentName: string;
 };
 
+type BaanoolReadStage =
+  | "session_setup"
+  | "navigation"
+  | "device_selection"
+  | "device_panel"
+  | "telemetry_read"
+  | "telemetry_parse";
+
 declare global {
   var __baanoolSession: BaanoolSession | undefined;
+}
+
+class BaanoolDeviceReadError extends Error {
+  constructor(
+    readonly stage: BaanoolReadStage,
+    readonly originalError: unknown,
+  ) {
+    super(originalError instanceof Error ? originalError.message : "BAANOO device read failed.");
+    this.name = "BaanoolDeviceReadError";
+  }
 }
 
 class PageLockTimeoutError extends Error {
@@ -82,10 +100,31 @@ function errorResponse(
 }
 
 function isTransientPortalError(error: unknown) {
-  if (!(error instanceof Error)) return false;
+  const cause = error instanceof BaanoolDeviceReadError ? error.originalError : error;
+  if (!(cause instanceof Error)) return false;
+  if (cause.name === "TimeoutError") return true;
   return /(?:net::ERR_(?:CONNECTION_RESET|CONNECTION_CLOSED|CONNECTION_REFUSED|TIMED_OUT|NETWORK_CHANGED)|\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN)\b)/i.test(
-    error.message,
+    cause.message,
   );
+}
+
+function getPortalFailureDetails(error: unknown) {
+  if (error instanceof PageLockTimeoutError) {
+    return { failureReason: "lock_timeout", failureStage: "page_lock" };
+  }
+
+  const cause = error instanceof BaanoolDeviceReadError ? error.originalError : error;
+  const failureStage = error instanceof BaanoolDeviceReadError ? error.stage : "unknown";
+  if (cause instanceof Error && cause.name === "TimeoutError") {
+    return { failureReason: "playwright_timeout", failureStage };
+  }
+  if (cause instanceof Error && /Could not find .* in the BAANOO portal\./i.test(cause.message)) {
+    return { failureReason: "device_name_not_found", failureStage };
+  }
+  if (isTransientPortalError(cause)) {
+    return { failureReason: "network_error", failureStage };
+  }
+  return { failureReason: "portal_error", failureStage };
 }
 
 async function withTransientRetry<T>(
@@ -251,32 +290,44 @@ async function getSession() {
 
 async function readDevice(equipmentName: string) {
   return withPageLock(async () => {
-    const context = await getSession();
-    const page =
-      context.pages().find((candidate) => candidate.url().includes("baanooliot.com")) ??
-      (await context.newPage());
-    await page.bringToFront();
-    await page.goto("https://www.baanooliot.com/", {
-      waitUntil: "domcontentloaded",
-      timeout: 60_000,
-    });
-    const pump = page
-      .getByRole("treeitem", { name: new RegExp(escapeRegExp(equipmentName), "i") })
-      .first();
-    await pump.waitFor({ state: "visible", timeout: 45_000 });
-    await pump.click({ force: true });
-    await page.waitForTimeout(4_000);
+    let stage: BaanoolReadStage = "session_setup";
+    try {
+      const context = await getSession();
+      const page =
+        context.pages().find((candidate) => candidate.url().includes("baanooliot.com")) ??
+        (await context.newPage());
+      stage = "navigation";
+      await page.bringToFront();
+      await page.goto("https://www.baanooliot.com/", {
+        waitUntil: "domcontentloaded",
+        timeout: 60_000,
+      });
+      stage = "device_selection";
+      const pump = page
+        .getByRole("treeitem", { name: new RegExp(escapeRegExp(equipmentName), "i") })
+        .first();
+      await pump.waitFor({ state: "visible", timeout: 45_000 });
+      await pump.click({ force: true });
+      stage = "device_panel";
+      await page.waitForTimeout(4_000);
 
-    const button = page
-      .getByRole("button", { name: new RegExp(`^${escapeRegExp(equipmentName)}(?:\\s|$)`, "i") })
-      .first();
-    if ((await button.count()) > 0) {
-      await button.click({ force: true }).catch(() => undefined);
-      await page.waitForTimeout(2_000);
+      const button = page
+        .getByRole("button", {
+          name: new RegExp(`^${escapeRegExp(equipmentName)}(?:\\s|$)`, "i"),
+        })
+        .first();
+      if ((await button.count()) > 0) {
+        await button.click({ force: true });
+        await page.waitForTimeout(2_000);
+      }
+
+      stage = "telemetry_read";
+      const body = await page.locator("body").innerText();
+      stage = "telemetry_parse";
+      return parseBaanoolDeviceText(body, equipmentName);
+    } catch (error) {
+      throw new BaanoolDeviceReadError(stage, error);
     }
-
-    const body = await page.locator("body").innerText();
-    return parseBaanoolDeviceText(body, equipmentName);
   });
 }
 
@@ -324,14 +375,17 @@ export async function POST(request: Request) {
               : isTransientPortalError(error)
                 ? "transient_portal_error"
                 : "portal_error";
+          const failureDetails = getPortalFailureDetails(error);
           console.error("BAANOO poll device failed", {
             requestId,
             equipmentId: device.equipmentId,
             errorCode,
+            ...failureDetails,
           });
           results.push({
             equipmentId: device.equipmentId,
             errorCode,
+            ...failureDetails,
             ...(errorCode === "lock_timeout" || errorCode === "transient_portal_error"
               ? { retryable: true }
               : {}),
@@ -380,7 +434,11 @@ export async function POST(request: Request) {
       return errorResponse(error.message, 503, requestId, "lock_timeout", true);
     }
     const errorCode = isTransientPortalError(error) ? "transient_portal_error" : "portal_error";
-    console.error("BAANOO request failed", { requestId, errorCode });
+    console.error("BAANOO request failed", {
+      requestId,
+      errorCode,
+      ...getPortalFailureDetails(error),
+    });
     return errorResponse(
       error instanceof Error ? error.message : "Unable to connect to the IoT device.",
       502,

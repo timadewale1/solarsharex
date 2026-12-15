@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
     browserArgs: ["--serverless-chromium-arg"],
     browser,
     context,
+    locator,
     page,
     verifyIdToken,
   };
@@ -193,6 +194,126 @@ describe("Baanool IoT route", () => {
       results: [
         { equipmentId: "equipment-1", errorCode: "portal_error" },
         { equipmentId: "equipment-2", telemetry: { batteryPercent: 100 } },
+      ],
+    });
+  });
+
+  it("reports the failed portal stage to the Firebase poller", async () => {
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    mocks.page.goto.mockRejectedValueOnce(new Error("navigation failed"));
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: [{ equipmentId: "equipment-1", equipmentName: "Pump 1" }],
+        }),
+      }),
+    );
+
+    expect(await response.json()).toMatchObject({
+      results: [
+        {
+          equipmentId: "equipment-1",
+          errorCode: "portal_error",
+          failureReason: "portal_error",
+          failureStage: "navigation",
+        },
+      ],
+    });
+  });
+
+  it("marks Playwright timeouts retryable for the Firebase poller", async () => {
+    vi.useFakeTimers();
+    const originalNow = Date.now();
+    vi.setSystemTime(originalNow);
+    mocks.page.goto.mockImplementationOnce(async () => {
+      vi.setSystemTime(originalNow + 41_000);
+      throw Object.assign(new Error("Timeout 45000ms exceeded"), { name: "TimeoutError" });
+    });
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+
+    try {
+      const response = await POST(
+        new Request(pollAudience, {
+          method: "POST",
+          headers: {
+            authorization: "Bearer google-poller-token",
+            "x-baanool-poll": "1",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            action: "poll",
+            devices: [{ equipmentId: "equipment-1", equipmentName: "Pump 1" }],
+          }),
+        }),
+      );
+
+      expect(await response.json()).toMatchObject({
+        results: [
+          {
+            equipmentId: "equipment-1",
+            errorCode: "transient_portal_error",
+            failureReason: "playwright_timeout",
+            failureStage: "navigation",
+            retryable: true,
+          },
+        ],
+      });
+      expect(mocks.page.goto).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not report telemetry when opening the device details fails", async () => {
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    mocks.page.getByRole
+      .mockImplementationOnce(() => mocks.locator)
+      .mockImplementationOnce(() => {
+        mocks.locator.count.mockResolvedValueOnce(1);
+        return mocks.locator;
+      });
+    mocks.locator.click
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("detail button failed"));
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: [{ equipmentId: "equipment-1", equipmentName: "Pump 1" }],
+        }),
+      }),
+    );
+
+    expect(await response.json()).toMatchObject({
+      results: [
+        {
+          equipmentId: "equipment-1",
+          errorCode: "portal_error",
+          failureReason: "portal_error",
+          failureStage: "device_panel",
+        },
       ],
     });
   });
