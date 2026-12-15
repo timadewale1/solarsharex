@@ -68,8 +68,8 @@ export function parseBaanoolDeviceText(body: string, deviceName = "Pump 1"): Baa
     throw new Error("The BAANOO device panel is missing one or more required telemetry fields.");
   }
 
-  const latitude = Number(locationMatch[1]);
-  const longitude = Number(locationMatch[2]);
+  const longitude = Number(locationMatch[1]);
+  const latitude = Number(locationMatch[2]);
   if (
     !Number.isFinite(latitude) ||
     latitude < -90 ||
@@ -97,7 +97,7 @@ export function parseBaanoolDeviceText(body: string, deviceName = "Pump 1"): Baa
   const powerState =
     accLower.includes("turn off") || accLower.includes("off")
       ? "off"
-      : accLower.includes("turn on") || accLower.includes("on")
+      : accLower.includes("turn on") || accLower.includes("on") || /^open\b/i.test(acc)
         ? "on"
         : "unknown";
   if (!acc || acc.length > 80 || !gsmSignal || gsmSignal.length > 40) {

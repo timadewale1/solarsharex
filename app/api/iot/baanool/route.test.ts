@@ -330,7 +330,7 @@ describe("Baanool IoT route", () => {
         {
           equipmentId: "equipment-1",
           telemetry: {
-            location: { latitude: 7.531365, longitude: 8.999344 },
+            location: { latitude: 8.999344, longitude: 7.531365 },
             powerState: "on",
           },
         },

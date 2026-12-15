@@ -14,9 +14,27 @@ describe("parseBaanoolDeviceText", () => {
     ].join("\n");
 
     expect(parseBaanoolDeviceText(text, "00001NA - 1.2HP")).toMatchObject({
-      location: { latitude: 7.531365, longitude: 8.999344 },
+      location: { latitude: 8.999344, longitude: 7.531365 },
       status: "online",
       batteryPercent: 100,
+    });
+  });
+
+  it.each([
+    ["00001NA - 1.2HP", "00001NA - 1.2HP (303F/G)"],
+    ["00002NA - 2HP Pump", "00002NA - 2HP Pump (303F/G)"],
+  ])("matches the configured device name %s with portal suffix %s", (expected, actual) => {
+    const text = [
+      `Device name: ${actual}`,
+      "latitude and longitude: 7.531365,8.999344",
+      "status: still",
+      "ACC: Turn on",
+      "gsm: Strong",
+    ].join("\n");
+
+    expect(parseBaanoolDeviceText(text, expected)).toMatchObject({
+      location: { latitude: 8.999344, longitude: 7.531365 },
+      powerState: "on",
     });
   });
 
@@ -31,7 +49,7 @@ describe("parseBaanoolDeviceText", () => {
     ].join("\n");
 
     expect(parseBaanoolDeviceText(text, "00001NA - 1.2HP")).toMatchObject({
-      location: { latitude: 7.531365, longitude: 8.999344 },
+      location: { latitude: 8.999344, longitude: 7.531365 },
       status: "online",
       batteryPercent: 100,
     });
@@ -62,7 +80,7 @@ describe("parseBaanoolDeviceText", () => {
     ].join("\n");
 
     expect(parseBaanoolDeviceText(text)).toEqual({
-      location: { latitude: 7.531365, longitude: 8.999344 },
+      location: { latitude: 8.999344, longitude: 7.531365 },
       status: "offline",
       statusLabel: "offline",
       powerState: "off",
@@ -87,6 +105,21 @@ describe("parseBaanoolDeviceText", () => {
       statusLabel: "online",
       powerState: "on",
       batteryPercent: 100,
+    });
+  });
+
+  it("maps an open ACC state to powered on", () => {
+    const text = [
+      "Device name: Pump 1",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: still",
+      "ACC: Open (2day+)",
+      "gsm: Strong",
+    ].join("\n");
+
+    expect(parseBaanoolDeviceText(text)).toMatchObject({
+      powerState: "on",
+      acc: "Open (2day+)",
     });
   });
 
