@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
-  const equipmentRef = { id: "equipment-1" };
+  const openLogsQuery = { kind: "open-logs" };
+  const activeRequestsQuery = { kind: "active-requests" };
+  const workLogRef = { id: "work-log-1" };
+  const equipmentRef = {
+    id: "equipment-1",
+    collection: vi.fn(() => ({
+      where: vi.fn(() => openLogsQuery),
+      doc: vi.fn(() => workLogRef),
+    })),
+  };
   const transaction = {
     get: vi.fn(),
     update: vi.fn(),
@@ -9,14 +18,14 @@ const mocks = vi.hoisted(() => {
   };
   const db = {
     doc: vi.fn(() => equipmentRef),
-    collection: vi.fn(),
+    collection: vi.fn(() => ({ where: vi.fn(() => activeRequestsQuery) })),
     runTransaction: vi.fn(
       async (callback: (transaction: typeof mocks.transaction) => Promise<unknown>) =>
         callback(transaction),
     ),
   };
 
-  return { equipmentRef, transaction, db };
+  return { openLogsQuery, activeRequestsQuery, workLogRef, equipmentRef, transaction, db };
 });
 
 vi.mock("firebase-admin/firestore", () => ({
@@ -108,6 +117,50 @@ describe("persistBaanoolEquipmentTelemetry", () => {
     expect(mocks.transaction.update).toHaveBeenCalledWith(
       mocks.equipmentRef,
       expect.objectContaining({ location: "IoT location (7.531400, 8.999400)" }),
+    );
+  });
+
+  it("uses the preserved human-readable address when starting a work log", async () => {
+    mocks.transaction.get.mockImplementation(async (reference: unknown) => {
+      if (reference === mocks.equipmentRef) {
+        return {
+          exists: true,
+          data: () => ({
+            ownerId: "owner-1",
+            latitude: 7.531361,
+            longitude: 8.999341,
+            location: "Farm road (7.53136, 8.99934)",
+            iotTelemetry: { powerState: "off" },
+          }),
+        };
+      }
+      if (reference === mocks.openLogsQuery || reference === mocks.activeRequestsQuery) {
+        return { docs: [] };
+      }
+      throw new Error("Unexpected Firestore reference.");
+    });
+    const telemetry: BaanoolTelemetryUpdate = {
+      nextPowerState: "on",
+      observedAt: new Date("2026-12-15T12:00:00Z"),
+      equipmentUpdates: {
+        latitude: 7.531364,
+        longitude: 8.999344,
+        location: "IoT location (7.531364, 8.999344)",
+        iotTelemetry: {
+          location: { latitude: 7.531364, longitude: 8.999344 },
+          powerState: "on",
+        },
+      },
+      nowAddress: "IoT location (7.531364, 8.999344)",
+      latitude: 7.531364,
+      longitude: 8.999344,
+    };
+
+    await persistBaanoolEquipmentTelemetry(mocks.db as never, "equipment-1", "owner-1", telemetry);
+
+    expect(mocks.transaction.create).toHaveBeenCalledWith(
+      mocks.workLogRef,
+      expect.objectContaining({ startLocation: "Farm road (7.53136, 8.99934)" }),
     );
   });
 });
