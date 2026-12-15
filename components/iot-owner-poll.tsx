@@ -26,6 +26,7 @@ export function IoTOwnerPoll() {
     let stopEquipment = () => {};
     const attempts = new Map<string, GeocodeAttempt>();
     const latestCoordinateKeys = new Map<string, string>();
+    const latestTelemetryByEquipment = new Map<string, Record<string, unknown>>();
     const controllers = new Set<AbortController>();
 
     const abortLookups = () => {
@@ -38,6 +39,7 @@ export function IoTOwnerPoll() {
       abortLookups();
       attempts.clear();
       latestCoordinateKeys.clear();
+      latestTelemetryByEquipment.clear();
       currentUserId = user?.uid;
       if (!user) return;
 
@@ -67,6 +69,8 @@ export function IoTOwnerPoll() {
               longitude > 180
             ) {
               latestCoordinateKeys.delete(equipmentId);
+              latestTelemetryByEquipment.delete(equipmentId);
+              attempts.delete(equipmentId);
               continue;
             }
 
@@ -76,8 +80,16 @@ export function IoTOwnerPoll() {
               typeof equipment.location !== "string" ||
               !/^IoT location\s*\(/i.test(equipment.location)
             ) {
+              latestTelemetryByEquipment.delete(equipmentId);
+              attempts.delete(equipmentId);
               continue;
             }
+            if (!telemetry) {
+              latestTelemetryByEquipment.delete(equipmentId);
+              attempts.delete(equipmentId);
+              continue;
+            }
+            latestTelemetryByEquipment.set(equipmentId, telemetry);
 
             const previousAttempt = attempts.get(equipmentId);
             if (
@@ -110,16 +122,19 @@ export function IoTOwnerPoll() {
                 if (typeof result.display_name !== "string" || !result.display_name.trim()) {
                   throw new Error("Reverse geocoding returned no address.");
                 }
+                const latestTelemetry = latestTelemetryByEquipment.get(equipmentId);
                 if (
                   !active ||
                   currentUserId !== userId ||
-                  latestCoordinateKeys.get(equipmentId) !== coordinateKey
+                  latestCoordinateKeys.get(equipmentId) !== coordinateKey ||
+                  !latestTelemetry ||
+                  attempts.get(equipmentId) !== attempt
                 ) {
                   return;
                 }
 
                 await refreshBaanoolEquipmentTelemetry(equipmentId, {
-                  ...telemetry,
+                  ...latestTelemetry,
                   locationAddress: result.display_name.trim(),
                 });
                 attempt.status = "succeeded";
@@ -141,6 +156,7 @@ export function IoTOwnerPoll() {
           for (const equipmentId of latestCoordinateKeys.keys()) {
             if (!seenEquipment.has(equipmentId)) {
               latestCoordinateKeys.delete(equipmentId);
+              latestTelemetryByEquipment.delete(equipmentId);
               attempts.delete(equipmentId);
             }
           }
@@ -157,6 +173,7 @@ export function IoTOwnerPoll() {
       stopAuth();
       stopEquipment();
       abortLookups();
+      latestTelemetryByEquipment.clear();
     };
   }, []);
 

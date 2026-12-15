@@ -177,6 +177,49 @@ describe("IoTOwnerPoll", () => {
     await act(async () => root.unmount());
   });
 
+  it("uses the latest telemetry snapshot when a geocode finishes", async () => {
+    let finishGeocode!: (response: {
+      ok: boolean;
+      json: () => Promise<{ display_name: string }>;
+    }) => void;
+    const geocode = new Promise<{ ok: boolean; json: () => Promise<{ display_name: string }> }>(
+      (resolve) => {
+        finishGeocode = resolve;
+      },
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => geocode),
+    );
+    const { root } = await mountPoller();
+    const fallbackLocation = "IoT location (7.531361, 8.999341)";
+    const makeTelemetryDocument = (powerState: "on" | "off") => ({
+      id: "pump-1",
+      data: () => ({
+        iotConnected: true,
+        location: fallbackLocation,
+        iotTelemetry: { ...telemetry, powerState, location: telemetry.location },
+      }),
+    });
+
+    await emitSnapshot([makeTelemetryDocument("on")]);
+    await emitSnapshot([makeTelemetryDocument("off")]);
+    finishGeocode({
+      ok: true,
+      json: async () => ({ display_name: "Farm road, District" }),
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mocks.refreshTelemetry).toHaveBeenCalledWith(
+      "pump-1",
+      expect.objectContaining({ powerState: "off", locationAddress: "Farm road, District" }),
+    );
+    await act(async () => root.unmount());
+  });
+
   it("retries a failed geocode only after fifteen minutes", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
