@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { error as logError } from "firebase-functions/logger";
+import { error as logError, info as logInfo } from "firebase-functions/logger";
 
 const mocks = vi.hoisted(() => {
   const scheduleState: { exists: boolean; status?: string } = { exists: false };
@@ -641,6 +641,113 @@ describe("pollConnectedBaanoolEquipment", () => {
     );
   });
 
+  it("logs the request and persistence stages for a successful poll batch", async () => {
+    const minuteKey = "2026-12-15T15-30-00-000Z";
+    mocks.equipmentQuery.get.mockResolvedValue({
+      docs: [
+        {
+          id: "equipment-1",
+          data: () => ({
+            ownerId: "user-1",
+            iotConnected: true,
+            iotDeviceName: "Pump 1",
+          }),
+        },
+      ],
+    });
+    mocks.idTokenRequest.mockResolvedValue({
+      status: 200,
+      data: {
+        requestId: "route-request-success",
+        results: [
+          {
+            equipmentId: "equipment-1",
+            telemetry: {
+              location: { latitude: 12, longitude: 8.5 },
+              status: "online",
+              powerState: "off",
+            },
+          },
+        ],
+      },
+    });
+    mocks.transaction.get.mockResolvedValue({
+      exists: true,
+      data: () => ({ ownerId: "user-1", iotTelemetry: { powerState: "off" } }),
+    });
+
+    const invoke = pollConnectedBaanoolEquipment as unknown as (request: {
+      data: Record<string, unknown>;
+    }) => Promise<void>;
+    await invoke({ data: { minuteKey } });
+
+    expect(logInfo).toHaveBeenCalledWith(
+      "BAANOO poll task started",
+      expect.objectContaining({ minuteKey, connectedEquipmentCount: 1 }),
+    );
+    expect(logInfo).toHaveBeenCalledWith(
+      "BAANOO poll request started",
+      expect.objectContaining({ minuteKey, batchNumber: 1, batchSize: 1 }),
+    );
+    expect(logInfo).toHaveBeenCalledWith(
+      "BAANOO poll response received",
+      expect.objectContaining({
+        minuteKey,
+        batchNumber: 1,
+        statusCode: 200,
+        requestId: "route-request-success",
+        resultCount: 1,
+        durationMs: expect.any(Number),
+      }),
+    );
+    expect(logInfo).toHaveBeenCalledWith(
+      "BAANOO poll batch completed",
+      expect.objectContaining({
+        minuteKey,
+        batchNumber: 1,
+        requestId: "route-request-success",
+        requestedDeviceCount: 1,
+        resultCount: 1,
+        persistedCount: 1,
+        failedCount: 0,
+      }),
+    );
+  });
+
+  it("logs and rethrows outbound transport failures", async () => {
+    const minuteKey = "2026-12-15T15-30-30-000Z";
+    const requestError = Object.assign(new Error("request failed"), { code: "ECONNRESET" });
+    mocks.equipmentQuery.get.mockResolvedValue({
+      docs: [
+        {
+          id: "equipment-1",
+          data: () => ({
+            ownerId: "user-1",
+            iotConnected: true,
+            iotDeviceName: "Pump 1",
+          }),
+        },
+      ],
+    });
+    mocks.idTokenRequest.mockRejectedValue(requestError);
+
+    const invoke = pollConnectedBaanoolEquipment as unknown as (request: {
+      data: Record<string, unknown>;
+    }) => Promise<void>;
+    await expect(invoke({ data: { minuteKey } })).rejects.toBe(requestError);
+
+    expect(logError).toHaveBeenCalledWith(
+      "BAANOO poll endpoint request failed",
+      expect.objectContaining({
+        minuteKey,
+        batchNumber: 1,
+        batchSize: 1,
+        errorCode: "ECONNRESET",
+        durationMs: expect.any(Number),
+      }),
+    );
+  });
+
   it("logs the BAANOO device name and retry reason for Firebase poll failures", async () => {
     mocks.equipmentQuery.get.mockResolvedValue({
       docs: [
@@ -694,17 +801,36 @@ describe("pollConnectedBaanoolEquipment", () => {
         deviceNameCandidates: ["00001NA", "00001NA - 1.2HP"],
       }),
     );
+    expect(logInfo).toHaveBeenCalledWith(
+      "BAANOO poll batch completed",
+      expect.objectContaining({
+        requestId: "route-request-timeout",
+        requestedDeviceCount: 1,
+        resultCount: 1,
+        persistedCount: 0,
+        failedCount: 1,
+      }),
+    );
   });
 
   it("does not call BAANOO when no connected equipment is found", async () => {
+    const minuteKey = "2026-12-15T15-30-00-000Z";
     mocks.equipmentQuery.get.mockResolvedValue({ docs: [] });
     const invoke = pollConnectedBaanoolEquipment as unknown as (request: {
       data: Record<string, unknown>;
     }) => Promise<void>;
 
-    await invoke({ data: {} });
+    await invoke({ data: { minuteKey } });
 
     expect(mocks.getIdTokenClient).not.toHaveBeenCalled();
     expect(mocks.idTokenRequest).not.toHaveBeenCalled();
+    expect(logInfo).toHaveBeenCalledWith(
+      "BAANOO poll task started",
+      expect.objectContaining({ minuteKey, connectedEquipmentCount: 0 }),
+    );
+    expect(logInfo).toHaveBeenCalledWith(
+      "No connected BAANOO equipment to poll",
+      expect.objectContaining({ minuteKey, connectedEquipmentCount: 0 }),
+    );
   });
 });

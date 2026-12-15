@@ -2223,8 +2223,15 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
       });
     }
 
+    logger.info("BAANOO poll task started", {
+      minuteKey,
+      connectedEquipmentCount: connectedEquipment.length,
+    });
     if (connectedEquipment.length === 0) {
-      logger.info("No connected BAANOO equipment to poll", { minuteKey });
+      logger.info("No connected BAANOO equipment to poll", {
+        minuteKey,
+        connectedEquipmentCount: 0,
+      });
       return;
     }
 
@@ -2232,18 +2239,58 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
     let hasRetryableDeviceFailure = false;
     for (let offset = 0; offset < connectedEquipment.length; offset += BAANOO_POLL_BATCH_SIZE) {
       const batch = connectedEquipment.slice(offset, offset + BAANOO_POLL_BATCH_SIZE);
-      const response = await idTokenClient.request<BaanoolPollResponse>({
-        url: BAANOO_POLL_URL,
-        method: "POST",
-        headers: { "x-baanool-poll": "1" },
-        data: {
-          action: "poll",
-          devices: batch.map(({ equipmentId, equipmentName }) => ({
-            equipmentId,
-            equipmentName,
-          })),
-        },
-        timeout: 70_000,
+      const batchNumber = Math.floor(offset / BAANOO_POLL_BATCH_SIZE) + 1;
+      const requestStartedAt = Date.now();
+      logger.info("BAANOO poll request started", {
+        minuteKey,
+        batchNumber,
+        batchSize: batch.length,
+      });
+      const response = await idTokenClient
+        .request<BaanoolPollResponse>({
+          url: BAANOO_POLL_URL,
+          method: "POST",
+          headers: { "x-baanool-poll": "1" },
+          data: {
+            action: "poll",
+            devices: batch.map(({ equipmentId, equipmentName }) => ({
+              equipmentId,
+              equipmentName,
+            })),
+          },
+          timeout: 70_000,
+        })
+        .catch((error: unknown) => {
+          const errorCode =
+            isRecord(error) &&
+            typeof error.code === "string" &&
+            /^[A-Za-z0-9_-]{1,64}$/.test(error.code)
+              ? error.code
+              : "request_failed";
+          logger.error("BAANOO poll endpoint request failed", {
+            minuteKey,
+            batchNumber,
+            batchSize: batch.length,
+            durationMs: Date.now() - requestStartedAt,
+            errorCode,
+          });
+          throw error;
+        });
+      const responseRequestId =
+        isRecord(response.data) && typeof response.data.requestId === "string"
+          ? response.data.requestId
+          : null;
+      const responseResultCount =
+        isRecord(response.data) && Array.isArray(response.data.results)
+          ? response.data.results.length
+          : null;
+      logger.info("BAANOO poll response received", {
+        minuteKey,
+        batchNumber,
+        statusCode: response.status,
+        requestId: responseRequestId,
+        resultCount: responseResultCount,
+        durationMs: Date.now() - requestStartedAt,
       });
       if (response.status < 200 || response.status >= 300) {
         throw new Error(`BAANOO poll endpoint returned status ${response.status}.`);
@@ -2252,8 +2299,7 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
         throw new Error("BAANOO poll endpoint returned an invalid response.");
       }
 
-      const requestId =
-        typeof response.data.requestId === "string" ? response.data.requestId : null;
+      const requestId = responseRequestId;
       const resultsByEquipment = new Map<string, Record<string, unknown>>();
       for (const result of response.data.results) {
         if (isRecord(result) && typeof result.equipmentId === "string") {
@@ -2261,9 +2307,12 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
         }
       }
 
+      let persistedCount = 0;
+      let failedCount = 0;
       for (const equipment of batch) {
         const result = resultsByEquipment.get(equipment.equipmentId);
         if (!result) {
+          failedCount += 1;
           logger.error("BAANOO poll response omitted an equipment result", {
             minuteKey,
             requestId,
@@ -2279,6 +2328,7 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
           )
             ? result.errorCode
             : "device_error";
+          failedCount += 1;
           const failureReason =
             typeof result.failureReason === "string" && result.failureReason.length <= 64
               ? result.failureReason
@@ -2332,8 +2382,10 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
             equipment.ownerId,
             telemetryUpdate,
           );
+          persistedCount += 1;
         } catch (error) {
           if (!(error instanceof HttpsError)) throw error;
+          failedCount += 1;
           logger.error("BAANOO telemetry persistence rejected", {
             minuteKey,
             requestId,
@@ -2342,6 +2394,15 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
           });
         }
       }
+      logger.info("BAANOO poll batch completed", {
+        minuteKey,
+        batchNumber,
+        requestId,
+        requestedDeviceCount: batch.length,
+        resultCount: responseResultCount,
+        persistedCount,
+        failedCount,
+      });
     }
 
     if (hasRetryableDeviceFailure) {
