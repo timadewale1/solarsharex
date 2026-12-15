@@ -36,6 +36,8 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [createdUser, setCreatedUser] = useState<User | null>(null);
+  const [setupRetryAvailable, setSetupRetryAvailable] = useState(false);
+  const [isSetupRetryAttempt, setIsSetupRetryAttempt] = useState(false);
   const inviteToken =
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("invite")
@@ -49,6 +51,7 @@ export default function SignupPage() {
       return;
     }
     let signupUser = createdUser;
+    setIsSetupRetryAttempt(Boolean(signupUser && setupRetryAvailable));
     try {
       const firstName = String(f.get("firstName")).trim();
       const lastName = String(f.get("lastName")).trim();
@@ -74,6 +77,7 @@ export default function SignupPage() {
         window.localStorage.removeItem(emailVerificationInviteKey(user.uid));
       }
       await recordLegalConsent(effectiveRole);
+      setSetupRetryAvailable(false);
       const verificationPath = buildEmailVerificationPath(effectiveRole, inviteToken);
       try {
         await sendEmailVerification(user);
@@ -86,11 +90,14 @@ export default function SignupPage() {
       router.push(verificationPath);
     } catch (error) {
       console.error("Signup failed", error);
+      if (signupUser) setSetupRetryAvailable(true);
       setMsg(
         signupUser
           ? "Your account was created, but we couldn't finish setting it up yet. Submit again to retry."
           : mapFirebaseErrorMessage(error, "auth"),
       );
+    } finally {
+      setIsSetupRetryAttempt(false);
     }
   }
   return (
@@ -207,10 +214,10 @@ export default function SignupPage() {
         </label>
         {msg && <p className="rounded-lg bg-[#fff5df] p-3 text-xs text-[#8f641a]">{msg}</p>}
         <PendingSubmitButton
-          pendingLabel={createdUser ? "Retrying account setup…" : "Creating account…"}
+          pendingLabel={isSetupRetryAttempt ? "Completing account setup…" : "Creating account…"}
           className="w-full rounded-lg bg-[#2d8242] px-4 py-3.5 text-sm font-extrabold text-white"
         >
-          {createdUser ? "Retry account setup →" : "Create account →"}
+          {setupRetryAvailable ? "Retry account setup →" : "Create account →"}
         </PendingSubmitButton>
       </PendingForm>
       <p className="mt-6 text-center text-xs text-[#7a867d]">

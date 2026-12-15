@@ -104,4 +104,96 @@ describe("SignupPage email verification", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+
+  it("keepsInitialSubmitLabelWhileConsentIsPending", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let resolveConsent!: (value: void) => void;
+    const consent = new Promise<void>((resolve) => {
+      resolveConsent = resolve;
+    });
+    const user = { uid: "user-2", email: "person@example.com", emailVerified: false };
+    mocks.createUserWithEmailAndPassword.mockResolvedValue({ user });
+    mocks.updateProfile.mockResolvedValue(undefined);
+    mocks.recordLegalConsent.mockReturnValue(consent);
+    mocks.sendEmailVerification.mockResolvedValue(undefined);
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => root.render(<SignupPage />));
+    (container.querySelector('input[name="firstName"]') as HTMLInputElement).value = "Amina";
+    (container.querySelector('input[name="lastName"]') as HTMLInputElement).value = "Okafor";
+    (container.querySelector('input[name="email"]') as HTMLInputElement).value =
+      "person@example.com";
+    (container.querySelector('input[name="password"]') as HTMLInputElement).value = "password1";
+    (container.querySelector('input[name="confirm"]') as HTMLInputElement).value = "password1";
+
+    await act(async () => {
+      container
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const submitButton = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submitButton.textContent).toContain("Creating account…");
+    expect(submitButton.textContent).not.toContain("Retry");
+
+    await act(async () => resolveConsent());
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it("retriesSetupWithoutRecreatingAuthUser", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    let resolveRetryConsent!: (value: void) => void;
+    const retryConsent = new Promise<void>((resolve) => {
+      resolveRetryConsent = resolve;
+    });
+    const user = { uid: "user-3", email: "person@example.com", emailVerified: false };
+    mocks.createUserWithEmailAndPassword.mockResolvedValue({ user });
+    mocks.updateProfile.mockResolvedValue(undefined);
+    mocks.recordLegalConsent
+      .mockRejectedValueOnce(new Error("temporary setup failure"))
+      .mockReturnValueOnce(retryConsent);
+    mocks.sendEmailVerification.mockResolvedValue(undefined);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => root.render(<SignupPage />));
+    (container.querySelector('input[name="firstName"]') as HTMLInputElement).value = "Amina";
+    (container.querySelector('input[name="lastName"]') as HTMLInputElement).value = "Okafor";
+    (container.querySelector('input[name="email"]') as HTMLInputElement).value =
+      "person@example.com";
+    (container.querySelector('input[name="password"]') as HTMLInputElement).value = "password1";
+    (container.querySelector('input[name="confirm"]') as HTMLInputElement).value = "password1";
+    const form = container.querySelector("form")!;
+
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    const submitButton = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submitButton.textContent).toContain("Retry account setup →");
+    expect(submitButton.disabled).toBe(false);
+
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(submitButton.textContent).toContain("Completing account setup…");
+    expect(mocks.createUserWithEmailAndPassword).toHaveBeenCalledTimes(1);
+
+    await act(async () => resolveRetryConsent());
+    expect(mocks.push).toHaveBeenCalledWith("/auth/verify-email?role=asset_owner");
+
+    await act(async () => root.unmount());
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 });
