@@ -14,6 +14,7 @@ import {
   updateEquipmentPrice,
   updateEquipmentAvailability,
 } from "@/lib/booking-actions";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 const EmbeddedLocationMap = dynamic(() => import("@/components/embedded-location-map"), {
   ssr: false,
@@ -157,16 +158,25 @@ export default function LiveEquipmentDetails() {
 
   useEffect(() => {
     if (!equipmentId) return;
-    const stopEquipment = onSnapshot(doc(getFirebaseFirestore(), "equipment", equipmentId), (s) => {
-      const equipment = s.exists() ? s.data() : null;
-      setItem(equipment);
-    });
+    const stopEquipment = onSnapshot(
+      doc(getFirebaseFirestore(), "equipment", equipmentId),
+      (s) => {
+        const equipment = s.exists() ? s.data() : null;
+        setItem(equipment);
+      },
+      snapshotErrorHandler(
+        'app/owner/equipment/[equipmentId]/page.tsx doc(getFirebaseFirestore(), "equipment", equipmentId)',
+      ),
+    );
     const stopLogs = onSnapshot(
       query(
         collection(getFirebaseFirestore(), "equipment", equipmentId, "workLogs"),
         orderBy("startedAt", "desc"),
       ),
       (snapshot) => setWorkLogs(snapshot.docs.map((log) => ({ id: log.id, ...log.data() }))),
+      snapshotErrorHandler(
+        'app/owner/equipment/[equipmentId]/page.tsx query( collection(getFirebaseFirestore(), "equipment", equipmentId, "workLogs"), orderBy("startedAt", "desc"),',
+      ),
     );
     return () => {
       stopEquipment();

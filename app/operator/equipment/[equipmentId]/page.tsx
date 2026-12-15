@@ -7,6 +7,7 @@ import { OperatorShell } from "@/components/operator-shell";
 import { EquipmentImage } from "@/components/equipment-image";
 import dynamic from "next/dynamic";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 const EmbeddedLocationMap = dynamic(() => import("@/components/embedded-location-map"), {
   ssr: false,
 });
@@ -16,8 +17,12 @@ export default function OperatorLiveEquipmentDetail() {
   useEffect(
     () =>
       equipmentId
-        ? onSnapshot(doc(getFirebaseFirestore(), "equipment", equipmentId), (s) =>
-            setItem(s.exists() ? s.data() : null),
+        ? onSnapshot(
+            doc(getFirebaseFirestore(), "equipment", equipmentId),
+            (s) => setItem(s.exists() ? s.data() : null),
+            snapshotErrorHandler(
+              'app/operator/equipment/[equipmentId]/page.tsx doc(getFirebaseFirestore(), "equipment", equipmentId)',
+            ),
           )
         : undefined,
     [equipmentId],

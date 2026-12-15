@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { useAdminDemo } from "@/components/admin-demo-mode";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 export type AdminDataRow = Record<string, any> & { id: string };
 
@@ -55,15 +56,21 @@ export function useAdminCollection(
       dataQuery = query(dataQuery, limit(maxCount));
     }
 
-    return onSnapshot(dataQuery, (snapshot) => {
-      setRows(
-        snapshot.docs.map((document) => ({
-          id: document.id,
-          ...document.data(),
-          ...(groupParentField ? { [groupParentField]: document.ref.parent.parent?.id } : {}),
-        })),
-      );
-    });
+    return onSnapshot(
+      dataQuery,
+      (snapshot) => {
+        setRows(
+          snapshot.docs.map((document) => ({
+            id: document.id,
+            ...document.data(),
+            ...(groupParentField ? { [groupParentField]: document.ref.parent.parent?.id } : {}),
+          })),
+        );
+      },
+      snapshotErrorHandler(
+        "components/use-admin-collection.ts isCollectionGroup ? collectionGroup(firestore, collectionName) : collection(firestore, collectionName)",
+      ),
+    );
   }, [
     collectionName,
     demoMode,

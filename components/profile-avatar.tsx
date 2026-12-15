@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export function ProfileAvatar({
   initials,
   className = "h-8 w-8",
@@ -15,10 +16,16 @@ export function ProfileAvatar({
     try {
       const uid = getFirebaseAuth().currentUser?.uid;
       if (!uid) return;
-      return onSnapshot(doc(getFirebaseFirestore(), "users", uid), (snapshot) => {
-        setUrl(String(snapshot.data()?.profileImageUrl || ""));
-        setFailedUrl("");
-      });
+      return onSnapshot(
+        doc(getFirebaseFirestore(), "users", uid),
+        (snapshot) => {
+          setUrl(String(snapshot.data()?.profileImageUrl || ""));
+          setFailedUrl("");
+        },
+        snapshotErrorHandler(
+          'components/profile-avatar.tsx doc(getFirebaseFirestore(), "users", uid)',
+        ),
+      );
     } catch {}
   }, []);
   return url && failedUrl !== url ? (

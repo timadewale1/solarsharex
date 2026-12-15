@@ -10,6 +10,7 @@ import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore, getFirebaseStorage } from "@/lib/firebase/client";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import { submitOnboarding } from "@/lib/booking-actions";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 const roles = [
   { id: "asset_owner", title: "Asset owner" },
   { id: "operator", title: "Operator" },
@@ -51,25 +52,34 @@ export default function OnboardingPage() {
         email: authUser.email || "",
       };
       setExistingProfile(accountDetails);
-      stopProfile = onSnapshot(doc(getFirebaseFirestore(), "users", authUser.uid), (snapshot) => {
-        if (!snapshot.exists()) return;
-        const profile = snapshot.data();
-        setExistingProfile({
-          ...accountDetails,
-          ...profile,
-          fullName: profile.fullName || profile.displayName || accountDetails.fullName,
-          email: profile.email || accountDetails.email,
-        });
-        if (roles.some((item) => item.id === profile.role)) setRole(profile.role);
-        setLocation({
-          label: profile.address || "",
-          latitude: String(profile.latitude ?? ""),
-          longitude: String(profile.longitude ?? ""),
-        });
-      });
+      stopProfile = onSnapshot(
+        doc(getFirebaseFirestore(), "users", authUser.uid),
+        (snapshot) => {
+          if (!snapshot.exists()) return;
+          const profile = snapshot.data();
+          setExistingProfile({
+            ...accountDetails,
+            ...profile,
+            fullName: profile.fullName || profile.displayName || accountDetails.fullName,
+            email: profile.email || accountDetails.email,
+          });
+          if (roles.some((item) => item.id === profile.role)) setRole(profile.role);
+          setLocation({
+            label: profile.address || "",
+            latitude: String(profile.latitude ?? ""),
+            longitude: String(profile.longitude ?? ""),
+          });
+        },
+        snapshotErrorHandler(
+          'app/onboarding/page.tsx doc(getFirebaseFirestore(), "users", authUser.uid)',
+        ),
+      );
       stopPreferences = onSnapshot(
         doc(getFirebaseFirestore(), "users", authUser.uid, "preferences", "workspace"),
         (snapshot) => setNotifications(snapshot.data()?.notifications !== false),
+        snapshotErrorHandler(
+          'app/onboarding/page.tsx doc(getFirebaseFirestore(), "users", authUser.uid, "preferences", "workspace")',
+        ),
       );
     });
     return () => {

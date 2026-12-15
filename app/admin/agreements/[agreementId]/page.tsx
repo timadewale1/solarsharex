@@ -10,6 +10,7 @@ import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { generateAssignmentAgreementPdf } from "@/lib/booking-actions";
 import { useAdminDemo } from "@/components/admin-demo-mode";
 import { getDemoAgreement } from "@/lib/admin-demo-data";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function AgreementDetails() {
   const { agreementId } = useParams<{ agreementId: string }>();
   const { demoMode } = useAdminDemo();
@@ -21,8 +22,12 @@ export default function AgreementDetails() {
       return;
     }
     setA(null);
-    return onSnapshot(doc(getFirebaseFirestore(), "assignmentAgreements", agreementId), (s) =>
-      setA(s.exists() ? { id: s.id, ...s.data() } : null),
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "assignmentAgreements", agreementId),
+      (s) => setA(s.exists() ? { id: s.id, ...s.data() } : null),
+      snapshotErrorHandler(
+        'app/admin/agreements/[agreementId]/page.tsx doc(getFirebaseFirestore(), "assignmentAgreements", agreementId)',
+      ),
     );
   }, [agreementId, demoMode]);
   async function downloadAgreement() {

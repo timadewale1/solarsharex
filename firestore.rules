@@ -139,6 +139,10 @@ service cloud.firestore {
       ));
       allow create, update, delete: if false;
     }
+    match /{path=**}/messages/{messageId} {
+      allow get, list: if privileged();
+      allow create, update, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

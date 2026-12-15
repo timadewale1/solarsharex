@@ -6,6 +6,7 @@ import { saveWorkspaceSettings } from "@/lib/booking-actions";
 import { mapFirebaseErrorMessage } from "@/lib/firebase/error-messages";
 import { NotificationPermission } from "@/components/notification-permission";
 import { PendingActionButton } from "@/components/pending-actions";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export function WorkspaceSettingsForm({
   role,
 }: {
@@ -23,6 +24,9 @@ export function WorkspaceSettingsForm({
         setNotify(s.data()?.notifications !== false);
         setAvailable(s.data()?.available !== false);
       },
+      snapshotErrorHandler(
+        'components/workspace-settings-form.tsx doc(getFirebaseFirestore(), "users", uid, "preferences", "workspace")',
+      ),
     );
   }, []);
   async function save() {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OperatorShell } from "@/components/operator-shell";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function OperatorJobs() {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
@@ -15,6 +16,9 @@ export default function OperatorJobs() {
         where("assignedOperatorId", "==", uid),
       ),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/operator/jobs/page.tsx query( collection(getFirebaseFirestore(), "serviceRequests"), where("assignedOperatorId", "==", uid), )',
+      ),
     );
   }, []);
   return (

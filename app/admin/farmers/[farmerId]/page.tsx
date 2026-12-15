@@ -8,6 +8,7 @@ import { AdminBackButton } from "@/components/admin-back-button";
 import { AppShell } from "@/components/app-shell";
 import { useAdminDemo } from "@/components/admin-demo-mode";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 export default function AdminFarmerDetails() {
   const { farmerId } = useParams<{ farmerId: string }>();
@@ -19,8 +20,12 @@ export default function AdminFarmerDetails() {
       setFarmer(null);
       return;
     }
-    return onSnapshot(doc(getFirebaseFirestore(), "farmers", farmerId), (snapshot) =>
-      setFarmer(snapshot.exists() ? snapshot.data() : null),
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "farmers", farmerId),
+      (snapshot) => setFarmer(snapshot.exists() ? snapshot.data() : null),
+      snapshotErrorHandler(
+        'app/admin/farmers/[farmerId]/page.tsx doc(getFirebaseFirestore(), "farmers", farmerId)',
+      ),
     );
   }, [demoMode, farmerId]);
 

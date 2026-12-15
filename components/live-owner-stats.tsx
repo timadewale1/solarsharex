@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export function LiveOwnerStats() {
   const [count, setCount] = useState(0);
   const [jobs, setJobs] = useState(0);
@@ -11,6 +12,9 @@ export function LiveOwnerStats() {
     const a = onSnapshot(
       query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", uid)),
       (s) => setCount(s.size),
+      snapshotErrorHandler(
+        'components/live-owner-stats.tsx query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", uid))',
+      ),
     );
     const b = onSnapshot(
       query(
@@ -18,6 +22,9 @@ export function LiveOwnerStats() {
         where("claimedByOwnerId", "==", uid),
       ),
       (s) => setJobs(s.size),
+      snapshotErrorHandler(
+        'components/live-owner-stats.tsx query( collection(getFirebaseFirestore(), "serviceRequests"), where("claimedByOwnerId", "==", uid), )',
+      ),
     );
     return () => {
       a();

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export function EquipmentImage({
   equipmentId,
   src,
@@ -18,10 +19,16 @@ export function EquipmentImage({
     setUnavailable(false);
     if (!equipmentId) return;
     try {
-      return onSnapshot(doc(getFirebaseFirestore(), "equipment", equipmentId), (s) => {
-        setUrl(String(s.data()?.imageUrl || src || ""));
-        setUnavailable(false);
-      });
+      return onSnapshot(
+        doc(getFirebaseFirestore(), "equipment", equipmentId),
+        (s) => {
+          setUrl(String(s.data()?.imageUrl || src || ""));
+          setUnavailable(false);
+        },
+        snapshotErrorHandler(
+          'components/equipment-image.tsx doc(getFirebaseFirestore(), "equipment", equipmentId)',
+        ),
+      );
     } catch {}
   }, [equipmentId, src]);
   return url && !unavailable ? (

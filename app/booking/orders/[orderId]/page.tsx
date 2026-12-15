@@ -7,21 +7,27 @@ import { BookingShell } from "@/components/booking-shell";
 import { PendingActionButton } from "@/components/pending-actions";
 import { cancelOrder } from "@/lib/booking-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function OrderDetail() {
   const { orderId } = useParams<{ orderId: string }>();
   const [order, setOrder] = useState<any>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (!orderId) return;
-    return onSnapshot(doc(getFirebaseFirestore(), "orders", orderId), (s) =>
-      setOrder(s.exists() ? { id: s.id, ...s.data() } : null),
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "orders", orderId),
+      (s) => setOrder(s.exists() ? { id: s.id, ...s.data() } : null),
+      snapshotErrorHandler(
+        'app/booking/orders/[orderId]/page.tsx doc(getFirebaseFirestore(), "orders", orderId)',
+      ),
     );
   }, [orderId]);
   if (!order)
     return (
       <BookingShell title="Order details">
         <div className="rounded-xl border border-dashed border-[#c9ddcc] bg-white p-8 text-center text-sm text-[#718078]">
-          We couldn’t find this order. It may have been removed, or you may no longer have access to it.
+          We couldn’t find this order. It may have been removed, or you may no longer have access to
+          it.
         </div>
       </BookingShell>
     );

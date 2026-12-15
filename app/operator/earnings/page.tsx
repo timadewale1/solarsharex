@@ -4,6 +4,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OperatorShell } from "@/components/operator-shell";
 import { WalletDashboard } from "@/components/wallet-dashboard";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function OperatorEarnings() {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
@@ -15,6 +16,9 @@ export default function OperatorEarnings() {
         where("assignedOperatorId", "==", uid),
       ),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/operator/earnings/page.tsx query( collection(getFirebaseFirestore(), "serviceRequests"), where("assignedOperatorId", "==", uid), )',
+      ),
     );
   }, []);
   const verified = rows.filter((r) => ["verified", "paid"].includes(r.status));

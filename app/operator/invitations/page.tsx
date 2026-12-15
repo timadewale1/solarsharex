@@ -6,6 +6,7 @@ import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { respondToOperatorInvitation } from "@/lib/booking-actions";
 import { OperatorInvitationMessageThread } from "@/components/operator-invitation-message-thread";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function Invitations() {
   const [items, setItems] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
@@ -20,6 +21,9 @@ export default function Invitations() {
         where("operatorId", "==", uid),
       ),
       (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/operator/invitations/page.tsx query( collection(getFirebaseFirestore(), "operatorInvitations"), where("operatorId", "==", uid), )',
+      ),
     );
   }, []);
   async function respond(id: string, decision: "accepted" | "declined") {

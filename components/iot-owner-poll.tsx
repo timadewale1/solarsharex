@@ -6,6 +6,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { refreshBaanoolEquipmentTelemetry } from "@/lib/booking-actions";
 import { startIoTPolling } from "@/lib/iot/poll-scheduler";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 export function IoTOwnerPoll() {
   const equipmentDevices = useRef<Array<{ id: string; name: string }>>([]);
@@ -99,6 +100,9 @@ export function IoTOwnerPoll() {
           }
           if (!stopPolling) stopPolling = startIoTPolling(poll);
         },
+        snapshotErrorHandler(
+          'components/iot-owner-poll.tsx query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", user.uid))',
+        ),
       );
     });
 

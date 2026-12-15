@@ -4,6 +4,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
 import { WalletDashboard } from "@/components/wallet-dashboard";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 type RequestRow = {
   id: string;
   serviceType?: string;
@@ -22,6 +23,9 @@ export default function EarningsPage() {
         where("claimedByOwnerId", "==", uid),
       ),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() })) as RequestRow[]),
+      snapshotErrorHandler(
+        'app/owner/earnings/page.tsx query( collection(getFirebaseFirestore(), "serviceRequests"), where("claimedByOwnerId", "==", uid), )',
+      ),
     );
   }, []);
   const verified = rows.filter((r) => ["verified", "paid"].includes(r.status || ""));

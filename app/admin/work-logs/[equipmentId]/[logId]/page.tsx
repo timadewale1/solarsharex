@@ -8,6 +8,7 @@ import { AdminBackButton } from "@/components/admin-back-button";
 import { AppShell } from "@/components/app-shell";
 import { useAdminDemo } from "@/components/admin-demo-mode";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 export default function AdminWorkLogDetails() {
   const { equipmentId, logId } = useParams<{ equipmentId: string; logId: string }>();
@@ -22,6 +23,9 @@ export default function AdminWorkLogDetails() {
     return onSnapshot(
       doc(getFirebaseFirestore(), "equipment", equipmentId, "workLogs", logId),
       (snapshot) => setLog(snapshot.exists() ? snapshot.data() : null),
+      snapshotErrorHandler(
+        'app/admin/work-logs/[equipmentId]/[logId]/page.tsx doc(getFirebaseFirestore(), "equipment", equipmentId, "workLogs", logId)',
+      ),
     );
   }, [demoMode, equipmentId, logId]);
   const date = (value: unknown) =>

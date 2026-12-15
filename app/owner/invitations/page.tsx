@@ -5,6 +5,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { OperatorInvitationMessageThread } from "@/components/operator-invitation-message-thread";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function Invitations() {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => {
@@ -13,6 +14,9 @@ export default function Invitations() {
     return onSnapshot(
       query(collection(getFirebaseFirestore(), "operatorInvitations"), where("ownerId", "==", uid)),
       (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/owner/invitations/page.tsx query(collection(getFirebaseFirestore(), "operatorInvitations"), where("ownerId", "==", uid))',
+      ),
     );
   }, []);
   return (

@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { getPayoutBanks, requestWalletWithdrawal, savePayoutAccount } from "@/lib/booking-actions";
 import { PendingForm, PendingSubmitButton } from "@/components/pending-actions";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 type WalletData = {
   availableBalanceKobo?: number;
@@ -84,12 +85,20 @@ export function WalletDashboard() {
     if (!uid) return;
     setUserId(uid);
     const firestore = getFirebaseFirestore();
-    const stopWallet = onSnapshot(doc(firestore, "wallets", uid), (snapshot) => {
-      setWallet(snapshot.exists() ? (snapshot.data() as WalletData) : null);
-    });
-    const stopAccount = onSnapshot(doc(firestore, "payoutAccounts", uid), (snapshot) => {
-      setAccount(snapshot.exists() ? (snapshot.data() as PayoutAccount) : null);
-    });
+    const stopWallet = onSnapshot(
+      doc(firestore, "wallets", uid),
+      (snapshot) => {
+        setWallet(snapshot.exists() ? (snapshot.data() as WalletData) : null);
+      },
+      snapshotErrorHandler('components/wallet-dashboard.tsx doc(firestore, "wallets", uid)'),
+    );
+    const stopAccount = onSnapshot(
+      doc(firestore, "payoutAccounts", uid),
+      (snapshot) => {
+        setAccount(snapshot.exists() ? (snapshot.data() as PayoutAccount) : null);
+      },
+      snapshotErrorHandler('components/wallet-dashboard.tsx doc(firestore, "payoutAccounts", uid)'),
+    );
     const stopPayouts = onSnapshot(
       query(collection(firestore, "payouts"), where("userId", "==", uid)),
       (snapshot) =>
@@ -102,6 +111,9 @@ export function WalletDashboard() {
                 (left.createdAt?.toDate?.().getTime() ?? 0),
             ),
         ),
+      snapshotErrorHandler(
+        'components/wallet-dashboard.tsx query(collection(firestore, "payouts"), where("userId", "==", uid))',
+      ),
     );
     return () => {
       stopWallet();

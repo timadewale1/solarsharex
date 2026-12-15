@@ -17,6 +17,7 @@ import {
   demoUsers,
   getDemoUser,
 } from "@/lib/admin-demo-data";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function AdminUserDetails() {
   const { userId } = useParams<{ userId: string }>();
   const { demoMode } = useAdminDemo();
@@ -67,8 +68,10 @@ export default function AdminUserDetails() {
     setPayouts([]);
     const db = getFirebaseFirestore();
     const stops = [
-      onSnapshot(doc(db, "users", userId), (s) =>
-        setUser(s.exists() ? { id: s.id, ...s.data() } : null),
+      onSnapshot(
+        doc(db, "users", userId),
+        (s) => setUser(s.exists() ? { id: s.id, ...s.data() } : null),
+        snapshotErrorHandler('app/admin/users/[userId]/page.tsx doc(db, "users", userId)'),
       ),
       onSnapshot(
         query(
@@ -82,18 +85,34 @@ export default function AdminUserDetails() {
           ),
         ),
         (s) => setRequests(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query( collection(db, "serviceRequests"), or( where("requesterId", "==", userId), where("bookingAgentId", "=="',
+        ),
       ),
-      onSnapshot(query(collection(db, "equipment"), where("ownerId", "==", userId)), (s) =>
-        setEquipment(s.docs.map((d) => ({ id: d.id, ...d.data(), relation: "owner" }))),
+      onSnapshot(
+        query(collection(db, "equipment"), where("ownerId", "==", userId)),
+        (s) => setEquipment(s.docs.map((d) => ({ id: d.id, ...d.data(), relation: "owner" }))),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query(collection(db, "equipment"), where("ownerId", "==", userId))',
+        ),
       ),
-      onSnapshot(query(collection(db, "equipment"), where("operatorId", "==", userId)), (s) =>
-        setEquipment((current) => [
-          ...current.filter((e) => e.relation !== "operator"),
-          ...s.docs.map((d) => ({ id: d.id, ...d.data(), relation: "operator" })),
-        ]),
+      onSnapshot(
+        query(collection(db, "equipment"), where("operatorId", "==", userId)),
+        (s) =>
+          setEquipment((current) => [
+            ...current.filter((e) => e.relation !== "operator"),
+            ...s.docs.map((d) => ({ id: d.id, ...d.data(), relation: "operator" })),
+          ]),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query(collection(db, "equipment"), where("operatorId", "==", userId))',
+        ),
       ),
-      onSnapshot(query(collectionGroup(db, "messages"), where("senderId", "==", userId)), (s) =>
-        setMessages(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      onSnapshot(
+        query(collectionGroup(db, "messages"), where("senderId", "==", userId)),
+        (s) => setMessages(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query(collectionGroup(db, "messages"), where("senderId", "==", userId))',
+        ),
       ),
       onSnapshot(
         query(
@@ -101,6 +120,9 @@ export default function AdminUserDetails() {
           or(where("ownerId", "==", userId), where("operatorId", "==", userId)),
         ),
         (s) => setAgreements(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query( collection(db, "assignmentAgreements"), or(where("ownerId", "==", userId), where("operatorId", "==", us',
+        ),
       ),
       onSnapshot(
         query(
@@ -112,9 +134,16 @@ export default function AdminUserDetails() {
           ),
         ),
         (s) => setPayments(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query( collection(db, "payments"), or( where("bookingAgentId", "==", userId), where("ownerId", "==", userId), ',
+        ),
       ),
-      onSnapshot(query(collection(db, "payouts"), where("userId", "==", userId)), (s) =>
-        setPayouts(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      onSnapshot(
+        query(collection(db, "payouts"), where("userId", "==", userId)),
+        (s) => setPayouts(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        snapshotErrorHandler(
+          'app/admin/users/[userId]/page.tsx query(collection(db, "payouts"), where("userId", "==", userId))',
+        ),
       ),
     ];
     return () => stops.forEach((stop) => stop());

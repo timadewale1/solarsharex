@@ -10,6 +10,7 @@ import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { reviewOnboarding } from "@/lib/booking-actions";
 import { useAdminDemo } from "@/components/admin-demo-mode";
 import { getDemoUser } from "@/lib/admin-demo-data";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function VerificationReview() {
   const { userId } = useParams<{ userId: string }>();
   const { demoMode } = useAdminDemo();
@@ -22,8 +23,12 @@ export default function VerificationReview() {
       return;
     }
     setUser(null);
-    return onSnapshot(doc(getFirebaseFirestore(), "users", userId), (s) =>
-      setUser(s.exists() ? { id: s.id, ...s.data() } : null),
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "users", userId),
+      (s) => setUser(s.exists() ? { id: s.id, ...s.data() } : null),
+      snapshotErrorHandler(
+        'app/admin/verification/[userId]/page.tsx doc(getFirebaseFirestore(), "users", userId)',
+      ),
     );
   }, [demoMode, userId]);
   if (!user)

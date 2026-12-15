@@ -13,6 +13,7 @@ import {
   verifyServiceRequest,
 } from "@/lib/booking-actions";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function RequestDetail() {
   const { requestId } = useParams<{ requestId: string }>();
   const [request, setRequest] = useState<any>(null);
@@ -27,30 +28,36 @@ export default function RequestDetail() {
   const [quoting, setQuoting] = useState(false);
   useEffect(() => {
     if (!requestId) return;
-    return onSnapshot(doc(getFirebaseFirestore(), "serviceRequests", requestId), (s) => {
-      const current: (Record<string, unknown> & { id: string }) | null = s.exists()
-        ? { id: s.id, ...s.data() }
-        : null;
-      setRequest(current);
-      if (
-        current &&
-        typeof current.priceQuoteId === "string" &&
-        typeof current.quoteEquipmentCount === "number" &&
-        typeof current.quoteMinimumTotalKobo === "number" &&
-        typeof current.quoteMaximumTotalKobo === "number" &&
-        typeof current.quoteExpiresAtMs === "number"
-      ) {
-        setPriceQuote({
-          quoteId: current.priceQuoteId,
-          equipmentCount: current.quoteEquipmentCount,
-          minimumTotalKobo: current.quoteMinimumTotalKobo,
-          maximumTotalKobo: current.quoteMaximumTotalKobo,
-          expiresAtMs: current.quoteExpiresAtMs,
-        });
-      } else {
-        setPriceQuote(null);
-      }
-    });
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "serviceRequests", requestId),
+      (s) => {
+        const current: (Record<string, unknown> & { id: string }) | null = s.exists()
+          ? { id: s.id, ...s.data() }
+          : null;
+        setRequest(current);
+        if (
+          current &&
+          typeof current.priceQuoteId === "string" &&
+          typeof current.quoteEquipmentCount === "number" &&
+          typeof current.quoteMinimumTotalKobo === "number" &&
+          typeof current.quoteMaximumTotalKobo === "number" &&
+          typeof current.quoteExpiresAtMs === "number"
+        ) {
+          setPriceQuote({
+            quoteId: current.priceQuoteId,
+            equipmentCount: current.quoteEquipmentCount,
+            minimumTotalKobo: current.quoteMinimumTotalKobo,
+            maximumTotalKobo: current.quoteMaximumTotalKobo,
+            expiresAtMs: current.quoteExpiresAtMs,
+          });
+        } else {
+          setPriceQuote(null);
+        }
+      },
+      snapshotErrorHandler(
+        'app/booking/requests/[requestId]/page.tsx doc(getFirebaseFirestore(), "serviceRequests", requestId)',
+      ),
+    );
   }, [requestId]);
   if (!request)
     return (

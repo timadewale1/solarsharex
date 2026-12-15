@@ -5,6 +5,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OperatorShell } from "@/components/operator-shell";
 import { EquipmentImage } from "@/components/equipment-image";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function OperatorMaintenance() {
   const [equipment, setEquipment] = useState<any[]>([]);
   useEffect(() => {
@@ -13,6 +14,9 @@ export default function OperatorMaintenance() {
     return onSnapshot(
       query(collection(getFirebaseFirestore(), "equipment"), where("operatorId", "==", uid)),
       (s) => setEquipment(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/operator/maintenance/page.tsx query(collection(getFirebaseFirestore(), "equipment"), where("operatorId", "==", uid))',
+      ),
     );
   }, []);
   const due = equipment.filter(

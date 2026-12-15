@@ -11,6 +11,7 @@ import { useAdminDemo } from "@/components/admin-demo-mode";
 import { useAdminCollection } from "@/components/use-admin-collection";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { demoOrders, demoRequests, demoUsers, getDemoRequest } from "@/lib/admin-demo-data";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 export default function AdminRequestDetails() {
   const { requestId } = useParams<{ requestId: string }>();
@@ -25,8 +26,12 @@ export default function AdminRequestDetails() {
       return;
     }
     setRequest(null);
-    return onSnapshot(doc(getFirebaseFirestore(), "serviceRequests", requestId), (snapshot) =>
-      setRequest(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null),
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "serviceRequests", requestId),
+      (snapshot) => setRequest(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null),
+      snapshotErrorHandler(
+        'app/admin/requests/[requestId]/page.tsx doc(getFirebaseFirestore(), "serviceRequests", requestId)',
+      ),
     );
   }, [demoMode, requestId]);
 

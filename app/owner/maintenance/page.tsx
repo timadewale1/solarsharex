@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function MaintenancePage() {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
@@ -11,6 +12,9 @@ export default function MaintenancePage() {
     return onSnapshot(
       query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", uid)),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/owner/maintenance/page.tsx query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", uid))',
+      ),
     );
   }, []);
   const attention = rows.filter((r) => r.status === "maintenance");

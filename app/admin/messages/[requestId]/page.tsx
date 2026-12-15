@@ -9,6 +9,7 @@ import { getFirebaseFirestore } from "@/lib/firebase/client";
 import { useAdminDemo } from "@/components/admin-demo-mode";
 import { useAdminCollection } from "@/components/use-admin-collection";
 import { demoMessages, demoRequests, demoUsers } from "@/lib/admin-demo-data";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function AdminConversation() {
   const { requestId } = useParams<{ requestId: string }>();
   const { demoMode } = useAdminDemo();
@@ -31,6 +32,9 @@ export default function AdminConversation() {
         orderBy("createdAt", "asc"),
       ),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/admin/messages/[requestId]/page.tsx query( collection(getFirebaseFirestore(), "serviceRequests", requestId, "messages"), orderBy("createdAt", "asc',
+      ),
     );
   }, [demoMode, requestId]);
   const request = requests.find((item) => item.id === requestId);

@@ -6,6 +6,7 @@ import { OwnerShell } from "@/components/owner-shell";
 import { PendingActionButton } from "@/components/pending-actions";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { advanceServiceRequestProgress, completeServiceRequest } from "@/lib/booking-actions";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function JobsPage() {
   const [rows, setRows] = useState<any[]>([]);
   const [status, setStatus] = useState("");
@@ -18,6 +19,9 @@ export default function JobsPage() {
         where("claimedByOwnerId", "==", uid),
       ),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/owner/jobs/page.tsx query( collection(getFirebaseFirestore(), "serviceRequests"), where("claimedByOwnerId", "==", uid), )',
+      ),
     );
   }, []);
   const count = (statuses: string[]) => rows.filter((r) => statuses.includes(r.status)).length;

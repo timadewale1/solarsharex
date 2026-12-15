@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { BookingShell } from "@/components/booking-shell";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function Farmers() {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
@@ -12,6 +13,9 @@ export default function Farmers() {
     return onSnapshot(
       query(collection(getFirebaseFirestore(), "farmers"), where("bookingAgentId", "==", uid)),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/booking/farmers/page.tsx query(collection(getFirebaseFirestore(), "farmers"), where("bookingAgentId", "==", uid))',
+      ),
     );
   }, []);
   return (

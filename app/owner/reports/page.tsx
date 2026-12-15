@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { OwnerShell } from "@/components/owner-shell";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function ReportsPage() {
   const [equipment, setEquipment] = useState(0);
   const [jobs, setJobs] = useState(0);
@@ -12,6 +13,9 @@ export default function ReportsPage() {
     const a = onSnapshot(
       query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", uid)),
       (s) => setEquipment(s.size),
+      snapshotErrorHandler(
+        'app/owner/reports/page.tsx query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", uid))',
+      ),
     );
     const b = onSnapshot(
       query(
@@ -19,6 +23,9 @@ export default function ReportsPage() {
         where("claimedByOwnerId", "==", uid),
       ),
       (s) => setJobs(s.size),
+      snapshotErrorHandler(
+        'app/owner/reports/page.tsx query( collection(getFirebaseFirestore(), "serviceRequests"), where("claimedByOwnerId", "==", uid), )',
+      ),
     );
     return () => {
       a();

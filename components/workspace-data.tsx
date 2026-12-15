@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export function LiveCount({
   collectionName,
   field,
@@ -18,6 +19,9 @@ export function LiveCount({
     return onSnapshot(
       query(collection(getFirebaseFirestore(), collectionName), where(field, "==", uid)),
       (s) => setN(s.size),
+      snapshotErrorHandler(
+        'components/workspace-data.tsx query(collection(getFirebaseFirestore(), collectionName), where(field, "==", uid))',
+      ),
     );
   }, [collectionName, field]);
   return (

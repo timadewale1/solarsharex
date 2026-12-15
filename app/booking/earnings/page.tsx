@@ -4,6 +4,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { BookingShell } from "@/components/booking-shell";
 import { WalletDashboard } from "@/components/wallet-dashboard";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function Earnings() {
   const [rows, setRows] = useState<any[]>([]);
   useEffect(() => {
@@ -12,6 +13,9 @@ export default function Earnings() {
     return onSnapshot(
       query(collection(getFirebaseFirestore(), "serviceRequests"), where("requesterId", "==", uid)),
       (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      snapshotErrorHandler(
+        'app/booking/earnings/page.tsx query(collection(getFirebaseFirestore(), "serviceRequests"), where("requesterId", "==", uid))',
+      ),
     );
   }, []);
   const verified = rows.filter((r) => ["verified", "paid"].includes(r.status));

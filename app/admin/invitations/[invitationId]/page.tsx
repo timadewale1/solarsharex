@@ -8,6 +8,7 @@ import { AdminBackButton } from "@/components/admin-back-button";
 import { AppShell } from "@/components/app-shell";
 import { useAdminDemo } from "@/components/admin-demo-mode";
 import { getFirebaseFirestore } from "@/lib/firebase/client";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
 export default function AdminInvitationDetails() {
   const { invitationId } = useParams<{ invitationId: string }>();
@@ -22,6 +23,9 @@ export default function AdminInvitationDetails() {
     return onSnapshot(
       doc(getFirebaseFirestore(), "operatorInvitations", invitationId),
       (snapshot) => setInvitation(snapshot.exists() ? snapshot.data() : null),
+      snapshotErrorHandler(
+        'app/admin/invitations/[invitationId]/page.tsx doc(getFirebaseFirestore(), "operatorInvitations", invitationId)',
+      ),
     );
   }, [demoMode, invitationId]);
 

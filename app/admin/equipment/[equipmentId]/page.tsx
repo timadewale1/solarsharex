@@ -12,6 +12,7 @@ import { useAdminDemo } from "@/components/admin-demo-mode";
 import { useAdminCollection } from "@/components/use-admin-collection";
 import { getDemoEquipment } from "@/lib/admin-demo-data";
 import { demoAgreements, demoRequests, demoUsers } from "@/lib/admin-demo-data";
+import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 export default function AdminEquipmentDetails() {
   const { equipmentId } = useParams<{ equipmentId: string }>();
   const { demoMode } = useAdminDemo();
@@ -25,8 +26,12 @@ export default function AdminEquipmentDetails() {
       return;
     }
     setE(null);
-    return onSnapshot(doc(getFirebaseFirestore(), "equipment", equipmentId), (s) =>
-      setE(s.exists() ? { id: s.id, ...s.data() } : null),
+    return onSnapshot(
+      doc(getFirebaseFirestore(), "equipment", equipmentId),
+      (s) => setE(s.exists() ? { id: s.id, ...s.data() } : null),
+      snapshotErrorHandler(
+        'app/admin/equipment/[equipmentId]/page.tsx doc(getFirebaseFirestore(), "equipment", equipmentId)',
+      ),
     );
   }, [demoMode, equipmentId]);
   if (!e)
