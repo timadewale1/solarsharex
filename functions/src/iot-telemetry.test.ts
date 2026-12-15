@@ -60,6 +60,48 @@ describe("getChangedTelemetryFields", () => {
     ).toEqual([]);
   });
 
+  it("ignores coordinate jitter below 100 meters", () => {
+    expect(
+      getChangedTelemetryFields(previous, {
+        ...previous,
+        status: "online",
+        location: { latitude: 7.50001, longitude: 8.90001 },
+      }),
+    ).toEqual(["status"]);
+  });
+
+  it("reports movement at or above 100 meters", () => {
+    const previousAtOrigin = { ...previous, location: { latitude: 0, longitude: 0 } };
+    const latitudeDeltaAt100Meters = (100 / 6_371_000) * (180 / Math.PI);
+    expect(
+      getChangedTelemetryFields(previousAtOrigin, {
+        ...previousAtOrigin,
+        location: { latitude: latitudeDeltaAt100Meters, longitude: 0 },
+      }),
+    ).toEqual(["latitude", "longitude"]);
+    expect(
+      getChangedTelemetryFields(previous, {
+        ...previous,
+        location: { latitude: 7.501, longitude: 8.901 },
+      }),
+    ).toEqual(["latitude", "longitude"]);
+  });
+
+  it("ignores initial or invalid coordinate pairs", () => {
+    expect(
+      getChangedTelemetryFields(
+        { ...previous, location: null },
+        { ...previous, location: { latitude: 7.6, longitude: 9 } },
+      ),
+    ).toEqual([]);
+    expect(
+      getChangedTelemetryFields(previous, {
+        ...previous,
+        location: { latitude: 91, longitude: 9 },
+      }),
+    ).toEqual([]);
+  });
+
   it("returns no changes when either telemetry snapshot is missing", () => {
     expect(getChangedTelemetryFields(undefined, previous)).toEqual([]);
     expect(getChangedTelemetryFields(previous, null)).toEqual([]);
@@ -71,7 +113,7 @@ describe("getChangedTelemetryFields", () => {
         ...previous,
         location: null,
       }),
-    ).toEqual(["latitude", "longitude"]);
+    ).toEqual([]);
   });
 
   it("builds one generic notification for the owner and assigned operator", () => {

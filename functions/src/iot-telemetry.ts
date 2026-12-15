@@ -30,23 +30,63 @@ function isRecord(value: unknown): value is TelemetryRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function getValidCoordinates(location: unknown): { latitude: number; longitude: number } | null {
+  if (!isRecord(location)) return null;
+  const { latitude, longitude } = location;
+  if (
+    typeof latitude !== "number" ||
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    typeof longitude !== "number" ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+  return { latitude, longitude };
+}
+
+function getDistanceInMeters(
+  first: { latitude: number; longitude: number },
+  second: { latitude: number; longitude: number },
+): number {
+  const earthRadiusMeters = 6_371_000;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDelta = toRadians(second.latitude - first.latitude);
+  const longitudeDelta = toRadians(second.longitude - first.longitude);
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(toRadians(first.latitude)) *
+      Math.cos(toRadians(second.latitude)) *
+      Math.sin(longitudeDelta / 2) ** 2;
+  return 2 * earthRadiusMeters * Math.asin(Math.sqrt(haversine));
+}
+
 export function getChangedTelemetryFields(previous: unknown, current: unknown): string[] {
   if (!isRecord(previous) || !isRecord(current)) return [];
 
-  const previousLocation = isRecord(previous.location) ? previous.location : {};
-  const currentLocation = isRecord(current.location) ? current.location : {};
   const fields: Array<[string, unknown, unknown]> = [
     ["status", previous.status, current.status],
     ["powerState", previous.powerState, current.powerState],
     ["acc", previous.acc, current.acc],
     ["gsmSignal", previous.gsmSignal, current.gsmSignal],
-    ["latitude", previousLocation.latitude, currentLocation.latitude],
-    ["longitude", previousLocation.longitude, currentLocation.longitude],
   ];
 
-  return fields
+  const changedFields = fields
     .filter(([, previousValue, currentValue]) => !Object.is(previousValue, currentValue))
     .map(([field]) => field);
+  const previousCoordinates = getValidCoordinates(previous.location);
+  const currentCoordinates = getValidCoordinates(current.location);
+  if (
+    previousCoordinates &&
+    currentCoordinates &&
+    getDistanceInMeters(previousCoordinates, currentCoordinates) >= 100
+  ) {
+    changedFields.push("latitude", "longitude");
+  }
+  return changedFields;
 }
 
 export function getTelemetryNotificationDocumentId(eventId: string, userId: string): string {
