@@ -236,7 +236,7 @@ describe("Baanool IoT route", () => {
       context: mocks.context,
       expiresAt: Date.now() + 60_000,
     });
-    mocks.page.locator.mockImplementationOnce(() => ({
+    const otherPumpBody = {
       innerText: vi
         .fn()
         .mockResolvedValue(
@@ -248,7 +248,8 @@ describe("Baanool IoT route", () => {
             "gsm: Strong",
           ].join("\n"),
         ),
-    }));
+    };
+    mocks.page.locator.mockReturnValueOnce(otherPumpBody).mockReturnValueOnce(otherPumpBody);
     const response = await POST(
       new Request(pollAudience, {
         method: "POST",
@@ -270,13 +271,72 @@ describe("Baanool IoT route", () => {
           equipmentId: "equipment-1",
           errorCode: "portal_error",
           failureReason: "device_name_not_found",
-          failureStage: "telemetry_parse",
+          failureStage: "device_panel",
           routeDiagnosticsVersion: "device-name-candidates-v2",
           deviceNameCandidateCount: 1,
           deviceNameCandidates: ["Other Pump"],
         },
       ],
     });
+  });
+
+  it("reselects the device when the details body still shows another pump", async () => {
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    const targetTelemetry = [
+      "Device name: 00001NA - 1.2HP",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: still",
+      "ACC: Turn on",
+      "gsm: Strong",
+    ].join("\n");
+    mocks.page.locator
+      .mockReturnValueOnce({
+        innerText: vi
+          .fn()
+          .mockResolvedValue(
+            [
+              "Device name: 00002NA - 2HP Pump (303F/G)",
+              "latitude and longitude: 7.531365,8.999344",
+              "status: still",
+              "ACC: Turn on",
+              "gsm: Strong",
+            ].join("\n"),
+          ),
+      })
+      .mockReturnValueOnce({
+        innerText: vi.fn().mockResolvedValue(targetTelemetry),
+      });
+
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: [{ equipmentId: "equipment-1", equipmentName: "00001NA - 1.2HP" }],
+        }),
+      }),
+    );
+
+    expect(await response.json()).toMatchObject({
+      results: [
+        {
+          equipmentId: "equipment-1",
+          telemetry: {
+            location: { latitude: 7.531365, longitude: 8.999344 },
+            powerState: "on",
+          },
+        },
+      ],
+    });
+    expect(mocks.locator.click).toHaveBeenCalledTimes(2);
   });
 
   it("marks Playwright timeouts retryable for the Firebase poller", async () => {
@@ -549,9 +609,9 @@ describe("Baanool IoT route", () => {
     ];
 
     for (const [index, panel] of invalidPanels.entries()) {
-      mocks.page.locator.mockImplementationOnce(() => ({
-        innerText: vi.fn().mockResolvedValue(panel),
-      }));
+      const bodyPanel = { innerText: vi.fn().mockResolvedValue(panel) };
+      mocks.page.locator.mockReturnValueOnce(bodyPanel);
+      if (index === 0) mocks.page.locator.mockReturnValueOnce(bodyPanel);
       const response = await POST(
         new Request("https://solarsharex.example/api/iot/baanool", {
           method: "POST",

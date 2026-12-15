@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { chromium as playwrightChromium, type BrowserContext } from "playwright-core";
 import { OAuth2Client } from "google-auth-library";
 import { NextResponse } from "next/server";
-import { getBaanoolDeviceNameCandidates, parseBaanoolDeviceText } from "@/lib/iot/baanool-parser";
+import {
+  getBaanoolDeviceNameCandidates,
+  hasBaanoolDeviceName,
+  parseBaanoolDeviceText,
+} from "@/lib/iot/baanool-parser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -335,8 +339,19 @@ async function readDevice(equipmentName: string) {
       }
 
       stage = "telemetry_read";
-      const body = await page.locator("body").innerText();
+      let body = await page.locator("body").innerText();
+      if (!hasBaanoolDeviceName(body, equipmentName)) {
+        stage = "device_panel";
+        await pump.click({ force: true });
+        await page.waitForTimeout(5_000);
+        stage = "telemetry_read";
+        body = await page.locator("body").innerText();
+      }
       deviceNameCandidates = getBaanoolDeviceNameCandidates(body);
+      if (!hasBaanoolDeviceName(body, equipmentName)) {
+        stage = "device_panel";
+        throw new Error(`Could not find ${equipmentName} in the BAANOO portal.`);
+      }
       stage = "telemetry_parse";
       return parseBaanoolDeviceText(body, equipmentName);
     } catch (error) {

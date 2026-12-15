@@ -48,6 +48,10 @@ function findDeviceStart(body: string, deviceName: string): number {
   return -1;
 }
 
+export function hasBaanoolDeviceName(body: string, deviceName: string): boolean {
+  return findDeviceStart(body, deviceName) >= 0;
+}
+
 export function parseBaanoolDeviceText(body: string, deviceName = "Pump 1"): BaanoolTestTelemetry {
   const deviceStart = findDeviceStart(body, deviceName);
   if (deviceStart < 0) throw new Error(`Could not find ${deviceName} in the BAANOO portal.`);
