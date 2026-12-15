@@ -30,6 +30,7 @@ const routeDiagnosticsVersion = "device-name-candidates-v2";
 const googleAuthClient = new OAuth2Client();
 let pageLockHeld = false;
 const pageLockQueue: PageLockWaiter[] = [];
+const inFlightDeviceReads = new Map<string, Promise<ReturnType<typeof parseBaanoolDeviceText>>>();
 
 type PollDevice = {
   equipmentId: string;
@@ -304,7 +305,31 @@ async function getSession() {
   return context;
 }
 
-async function readDevice(equipmentName: string) {
+function normalizeDeviceReadKey(equipmentName: string) {
+  return equipmentName
+    .normalize("NFKC")
+    .replace(/\u00a0/g, " ")
+    .replace(/[‐‑‒–—−]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function readDevice(equipmentName: string) {
+  const key = normalizeDeviceReadKey(equipmentName);
+  const existingRead = inFlightDeviceReads.get(key);
+  if (existingRead) return existingRead;
+
+  const read = readDeviceFromPortal(equipmentName);
+  inFlightDeviceReads.set(key, read);
+  const clearRead = () => {
+    if (inFlightDeviceReads.get(key) === read) inFlightDeviceReads.delete(key);
+  };
+  void read.then(clearRead, clearRead);
+  return read;
+}
+
+async function readDeviceFromPortal(equipmentName: string) {
   return withPageLock(async () => {
     let stage: BaanoolReadStage = "session_setup";
     let deviceNameCandidates: string[] | undefined;

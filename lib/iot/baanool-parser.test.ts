@@ -173,7 +173,7 @@ describe("parseBaanoolDeviceText", () => {
   it("rejects out-of-range coordinates", () => {
     expect(() =>
       parseBaanoolDeviceText(
-        "Device name: Pump 1\nlatitude and longitude: 100,0\nstatus: online\nACC: On\ngsm: Strong",
+        "Device name: Pump 1\nlatitude and longitude: 0,100\nstatus: online\nACC: On\ngsm: Strong",
       ),
     ).toThrow("invalid coordinates");
   });

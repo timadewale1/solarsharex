@@ -467,19 +467,35 @@ describe("Baanool IoT route", () => {
       context: mocks.context,
       expiresAt: Date.now() + 60_000,
     });
-    const makeRequest = () =>
+    const makeRequest = (equipmentName: string) =>
       new Request("https://solarsharex.example/api/iot/baanool", {
         method: "POST",
         headers: {
           authorization: "Bearer firebase-test-token",
           "content-type": "application/json",
         },
-        body: JSON.stringify({ action: "refresh", equipmentName: "Pump 1" }),
+        body: JSON.stringify({ action: "refresh", equipmentName }),
       });
+    const createBody = (equipmentName: string) => ({
+      innerText: vi
+        .fn()
+        .mockResolvedValue(
+          [
+            `Device name: ${equipmentName}`,
+            "latitude and longitude: 7.531365,8.999344",
+            "status: still",
+            "ACC: Turn on",
+            "gsm: Strong",
+          ].join("\n"),
+        ),
+    });
+    mocks.page.locator
+      .mockReturnValueOnce(createBody("Pump 1"))
+      .mockReturnValueOnce(createBody("Pump 2"));
 
-    const firstRequest = POST(makeRequest());
+    const firstRequest = POST(makeRequest("Pump 1"));
     await firstNavigationStarted;
-    const secondRequest = POST(makeRequest());
+    const secondRequest = POST(makeRequest("Pump 2"));
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(mocks.page.goto).toHaveBeenCalledTimes(1);
@@ -489,6 +505,52 @@ describe("Baanool IoT route", () => {
     expect(firstResponse.status).toBe(200);
     expect(secondResponse.status, await secondResponse.clone().text()).toBe(200);
     expect(mocks.page.goto).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares an in-flight browser read for duplicate requests to the same pump", async () => {
+    let releaseNavigation!: () => void;
+    let signalNavigation!: () => void;
+    const navigation = new Promise<void>((resolve) => {
+      releaseNavigation = resolve;
+    });
+    const navigationStarted = new Promise<void>((resolve) => {
+      signalNavigation = resolve;
+    });
+    mocks.page.goto.mockImplementationOnce(() => {
+      signalNavigation();
+      return navigation;
+    });
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    const makeRequest = () =>
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer firebase-test-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action: "refresh", equipmentName: "Pump 1" }),
+      });
+
+    const firstRequest = POST(makeRequest());
+    try {
+      await navigationStarted;
+      const secondRequest = POST(makeRequest());
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mocks.page.goto).toHaveBeenCalledTimes(1);
+
+      releaseNavigation();
+      const [firstResponse, secondResponse] = await Promise.all([firstRequest, secondRequest]);
+      expect(firstResponse.status).toBe(200);
+      expect(secondResponse.status).toBe(200);
+      expect(mocks.page.goto).toHaveBeenCalledTimes(1);
+    } finally {
+      releaseNavigation();
+    }
   });
 
   it("returnsRetryable503WhenPageLockTimesOut", async () => {
@@ -509,20 +571,20 @@ describe("Baanool IoT route", () => {
       context: mocks.context,
       expiresAt: Date.now() + 60_000,
     });
-    const makeRequest = () =>
+    const makeRequest = (equipmentName: string) =>
       new Request("https://solarsharex.example/api/iot/baanool", {
         method: "POST",
         headers: {
           authorization: "Bearer firebase-test-token",
           "content-type": "application/json",
         },
-        body: JSON.stringify({ action: "refresh", equipmentName: "Pump 1" }),
+        body: JSON.stringify({ action: "refresh", equipmentName }),
       });
 
-    const firstRequest = POST(makeRequest());
+    const firstRequest = POST(makeRequest("Pump 1"));
     try {
       await navigationStarted;
-      const secondRequest = POST(makeRequest());
+      const secondRequest = POST(makeRequest("Pump 2"));
       let secondResponseResolved = false;
       void secondRequest.then(() => {
         secondResponseResolved = true;
