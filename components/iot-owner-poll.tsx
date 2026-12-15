@@ -38,8 +38,17 @@ export function IoTOwnerPoll() {
             });
             const data = (await response.json()) as {
               telemetry?: Record<string, unknown>;
+              requestId?: string;
+              errorCode?: string;
             };
-            if (!response.ok || !data.telemetry) continue;
+            if (!response.ok || !data.telemetry) {
+              console.error("BAANOO background refresh failed", {
+                ...(data.requestId ? { requestId: data.requestId } : {}),
+                errorCode:
+                  data.errorCode ?? (response.ok ? "missing_telemetry" : `http_${response.status}`),
+              });
+              continue;
+            }
 
             const location = data.telemetry.location as
               { latitude: number; longitude: number } | undefined;
@@ -64,8 +73,10 @@ export function IoTOwnerPoll() {
               locationAddress,
             });
           }
-        } catch {
-          // The next polling cycle retries; it does not block the owner workspace.
+        } catch (error) {
+          console.error("IoT background refresh failed", {
+            errorCode: error instanceof Error ? "client_error" : "unknown_error",
+          });
         }
       };
 

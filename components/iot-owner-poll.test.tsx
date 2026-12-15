@@ -98,4 +98,47 @@ describe("IoTOwnerPoll", () => {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
   });
+
+  it("logsPollFailureWithoutRenderingAnError", async () => {
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({
+          error: "Sensitive BAANOO portal detail",
+          requestId: "poll-request-1",
+          errorCode: "lock_timeout",
+        }),
+      }),
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const container = document.createElement("div");
+    const root = createRoot(container);
+
+    await act(async () => root.render(React.createElement(IoTOwnerPoll)));
+    await act(async () => {
+      mocks.snapshotListener?.({
+        docs: [
+          {
+            id: "pump-1",
+            data: () => ({ iotConnected: true, iotDeviceName: "Pump 1" }),
+          },
+        ],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(container.textContent).toBe("");
+    expect(consoleError).toHaveBeenCalledWith(
+      "BAANOO background refresh failed",
+      expect.objectContaining({ requestId: "poll-request-1", errorCode: "lock_timeout" }),
+    );
+
+    await act(async () => root.unmount());
+    consoleError.mockRestore();
+    vi.unstubAllGlobals();
+  });
 });

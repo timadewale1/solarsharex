@@ -82,10 +82,17 @@ export default function LiveEquipmentDetails() {
       });
       const data = (await response.json()) as {
         telemetry?: Record<string, unknown>;
-        error?: string;
+        requestId?: string;
+        errorCode?: string;
       };
-      if (!response.ok || !data.telemetry)
-        throw new Error(data.error || "Could not refresh the IoT device.");
+      if (!response.ok || !data.telemetry) {
+        console.error("BAANOO IoT refresh failed", {
+          ...(data.requestId ? { requestId: data.requestId } : {}),
+          errorCode:
+            data.errorCode ?? (response.ok ? "missing_telemetry" : `http_${response.status}`),
+        });
+        return;
+      }
       const { latitude, longitude } = data.telemetry.location as {
         latitude: number;
         longitude: number;
@@ -108,7 +115,9 @@ export default function LiveEquipmentDetails() {
       } as Record<string, unknown>);
       setMsg("IoT details refreshed.");
     } catch (error) {
-      setMsg(error instanceof Error ? error.message : "Could not refresh the IoT device.");
+      console.error("IoT refresh failed", {
+        errorCode: error instanceof Error ? "client_error" : "unknown_error",
+      });
     } finally {
       setRefreshing(false);
     }

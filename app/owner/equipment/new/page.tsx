@@ -51,8 +51,20 @@ export default function NewEquipmentPage() {
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify({ action: "connect", equipmentName: name }),
       });
-      const data = (await response.json()) as { telemetry?: IoTResult; error?: string };
-      if (!response.ok || !data.telemetry) throw new Error(data.error || "IoT connection failed.");
+      const data = (await response.json()) as {
+        telemetry?: IoTResult;
+        requestId?: string;
+        errorCode?: string;
+      };
+      if (!response.ok || !data.telemetry) {
+        console.error("BAANOO IoT connection failed", {
+          ...(data.requestId ? { requestId: data.requestId } : {}),
+          errorCode:
+            data.errorCode ?? (response.ok ? "missing_telemetry" : `http_${response.status}`),
+        });
+        setIot(null);
+        return;
+      }
       setIot(data.telemetry);
       try {
         const { latitude, longitude } = data.telemetry.location;
@@ -70,7 +82,9 @@ export default function NewEquipmentPage() {
       setMsg("IoT device connected.");
     } catch (error) {
       setIot(null);
-      setMsg(error instanceof Error ? error.message : "Could not connect to the IoT device.");
+      console.error("IoT connection failed", {
+        errorCode: error instanceof Error ? "client_error" : "unknown_error",
+      });
     } finally {
       setConnecting(false);
     }

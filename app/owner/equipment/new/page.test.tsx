@@ -143,4 +143,51 @@ describe("NewEquipmentPage", () => {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
   });
+
+  it("doesNotRenderBaanooConnectFailure", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    mocks.fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: async () => ({
+        error: "Sensitive BAANOO portal detail",
+        requestId: "request-123",
+        errorCode: "portal_error",
+      }),
+    });
+    vi.stubGlobal("fetch", mocks.fetch);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(<NewEquipmentPage />));
+
+    const nameInput = container.querySelector<HTMLInputElement>('input[name="name"]');
+    const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (!nameInput || !setInputValue) throw new Error("Equipment name input was not rendered.");
+    await act(async () => {
+      setInputValue.call(nameInput, "Pump one");
+      nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    const connectButton = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("Connect IoT Device"),
+    );
+    if (!connectButton) throw new Error("IoT connection button was not rendered.");
+    await act(async () => {
+      connectButton.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(container.textContent).not.toContain("Sensitive BAANOO portal detail");
+    expect(container.textContent).not.toContain("IoT connection failed");
+    expect(container.textContent).toContain("Connect the device to place it on the map.");
+    expect(consoleError).toHaveBeenCalledWith(
+      "BAANOO IoT connection failed",
+      expect.objectContaining({ requestId: "request-123", errorCode: "portal_error" }),
+    );
+
+    await act(async () => root.unmount());
+    consoleError.mockRestore();
+    vi.unstubAllGlobals();
+  });
 });
