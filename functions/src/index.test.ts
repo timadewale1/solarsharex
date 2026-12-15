@@ -664,6 +664,8 @@ describe("pollConnectedBaanoolEquipment", () => {
             errorCode: "transient_portal_error",
             failureReason: "playwright_timeout",
             failureStage: "device_selection",
+            routeDiagnosticsVersion: "device-name-candidates-v2",
+            deviceNameCandidateCount: 2,
             deviceNameCandidates: ["00001NA", "00001NA - 1.2HP"],
             retryable: true,
           },
@@ -687,6 +689,8 @@ describe("pollConnectedBaanoolEquipment", () => {
         errorCode: "transient_portal_error",
         failureReason: "playwright_timeout",
         failureStage: "device_selection",
+        routeDiagnosticsVersion: "device-name-candidates-v2",
+        deviceNameCandidateCount: 2,
         deviceNameCandidates: ["00001NA", "00001NA - 1.2HP"],
       }),
     );

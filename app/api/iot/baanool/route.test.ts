@@ -271,6 +271,8 @@ describe("Baanool IoT route", () => {
           errorCode: "portal_error",
           failureReason: "device_name_not_found",
           failureStage: "telemetry_parse",
+          routeDiagnosticsVersion: "device-name-candidates-v2",
+          deviceNameCandidateCount: 1,
           deviceNameCandidates: ["Other Pump"],
         },
       ],

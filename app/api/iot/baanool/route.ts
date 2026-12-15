@@ -22,6 +22,7 @@ type PageLockWaiter = {
 const pageLockTimeoutMs = 20_000;
 const retryRemainingBudgetMs = 20_000;
 const maxPollBatchSize = 5;
+const routeDiagnosticsVersion = "device-name-candidates-v2";
 const googleAuthClient = new OAuth2Client();
 let pageLockHeld = false;
 const pageLockQueue: PageLockWaiter[] = [];
@@ -118,7 +119,14 @@ function getPortalFailureDetails(error: unknown) {
   const failureStage = error instanceof BaanoolDeviceReadError ? error.stage : "unknown";
   const candidates =
     error instanceof BaanoolDeviceReadError ? error.deviceNameCandidates : undefined;
-  const candidateDetails = candidates ? { deviceNameCandidates: candidates } : {};
+  const candidateDetails =
+    candidates !== undefined
+      ? {
+          routeDiagnosticsVersion,
+          deviceNameCandidateCount: candidates.length,
+          deviceNameCandidates: candidates,
+        }
+      : {};
   if (cause instanceof Error && cause.name === "TimeoutError") {
     return { failureReason: "playwright_timeout", failureStage, ...candidateDetails };
   }
