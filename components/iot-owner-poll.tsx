@@ -1,104 +1,149 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseFirestore } from "@/lib/firebase/client";
 import { refreshBaanoolEquipmentTelemetry } from "@/lib/booking-actions";
-import { startIoTPolling } from "@/lib/iot/poll-scheduler";
 import { snapshotErrorHandler } from "@/lib/firebase/snapshot-error";
 
-export function IoTOwnerPoll() {
-  const equipmentDevices = useRef<Array<{ id: string; name: string }>>([]);
+const geocodeRetryIntervalMs = 15 * 60 * 1000;
 
+type GeocodeAttempt = {
+  coordinateKey: string;
+  attemptedAt: number;
+  status: "pending" | "succeeded" | "failed";
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function IoTOwnerPoll() {
   useEffect(() => {
+    let active = true;
+    let currentUserId: string | undefined;
     let stopEquipment = () => {};
-    let stopPolling: (() => void) | undefined;
+    const attempts = new Map<string, GeocodeAttempt>();
+    const latestCoordinateKeys = new Map<string, string>();
+    const controllers = new Set<AbortController>();
+
+    const abortLookups = () => {
+      for (const controller of controllers) controller.abort();
+      controllers.clear();
+    };
 
     const stopAuth = onAuthStateChanged(getFirebaseAuth(), (user) => {
       stopEquipment();
-      stopPolling?.();
-      stopPolling = undefined;
-      if (!user) {
-        equipmentDevices.current = [];
-        return;
-      }
-
-      const poll = async () => {
-        if (!equipmentDevices.current.length) return;
-        try {
-          const token = await user.getIdToken();
-          for (const device of equipmentDevices.current) {
-            const response = await fetch("/api/iot/baanool", {
-              method: "POST",
-              headers: {
-                authorization: `Bearer ${token}`,
-                "content-type": "application/json",
-              },
-              body: JSON.stringify({ action: "refresh", equipmentName: device.name }),
-            });
-            const data = (await response.json()) as {
-              telemetry?: Record<string, unknown>;
-              requestId?: string;
-              errorCode?: string;
-            };
-            if (!response.ok || !data.telemetry) {
-              console.error("BAANOO background refresh failed", {
-                ...(data.requestId ? { requestId: data.requestId } : {}),
-                errorCode:
-                  data.errorCode ?? (response.ok ? "missing_telemetry" : `http_${response.status}`),
-              });
-              continue;
-            }
-
-            const location = data.telemetry.location as
-              { latitude: number; longitude: number } | undefined;
-            let locationAddress = "";
-            if (location) {
-              try {
-                const geocode = await fetch(
-                  `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${location.latitude}&lon=${location.longitude}`,
-                  { headers: { Accept: "application/json" } },
-                );
-                if (geocode.ok) {
-                  locationAddress =
-                    ((await geocode.json()) as { display_name?: string }).display_name || "";
-                }
-              } catch {
-                locationAddress = "";
-              }
-            }
-
-            await refreshBaanoolEquipmentTelemetry(device.id, {
-              ...data.telemetry,
-              locationAddress,
-            });
-          }
-        } catch (error) {
-          console.error("IoT background refresh failed", {
-            errorCode: error instanceof Error ? "client_error" : "unknown_error",
-          });
-        }
-      };
+      abortLookups();
+      attempts.clear();
+      latestCoordinateKeys.clear();
+      currentUserId = user?.uid;
+      if (!user) return;
 
       stopEquipment = onSnapshot(
         query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", user.uid)),
         (snapshot) => {
-          equipmentDevices.current = snapshot.docs
-            .map((item) => {
-              const data = item.data();
-              return data.iotConnected === true && typeof data.iotDeviceName === "string"
-                ? { id: item.id, name: data.iotDeviceName }
-                : null;
-            })
-            .filter((device): device is { id: string; name: string } => Boolean(device));
+          const seenEquipment = new Set<string>();
+          for (const item of snapshot.docs) {
+            const equipment = item.data();
+            if (equipment.iotConnected !== true) continue;
 
-          if (!equipmentDevices.current.length) {
-            stopPolling?.();
-            stopPolling = undefined;
-            return;
+            const equipmentId = item.id;
+            seenEquipment.add(equipmentId);
+            const telemetry = isRecord(equipment.iotTelemetry) ? equipment.iotTelemetry : undefined;
+            const location =
+              telemetry && isRecord(telemetry.location) ? telemetry.location : undefined;
+            const latitude = location?.latitude;
+            const longitude = location?.longitude;
+            if (
+              typeof latitude !== "number" ||
+              !Number.isFinite(latitude) ||
+              latitude < -90 ||
+              latitude > 90 ||
+              typeof longitude !== "number" ||
+              !Number.isFinite(longitude) ||
+              longitude < -180 ||
+              longitude > 180
+            ) {
+              latestCoordinateKeys.delete(equipmentId);
+              continue;
+            }
+
+            const coordinateKey = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+            latestCoordinateKeys.set(equipmentId, coordinateKey);
+            if (
+              typeof equipment.location !== "string" ||
+              !/^IoT location\s*\(/i.test(equipment.location)
+            ) {
+              continue;
+            }
+
+            const previousAttempt = attempts.get(equipmentId);
+            if (
+              previousAttempt?.coordinateKey === coordinateKey &&
+              (previousAttempt.status !== "failed" ||
+                Date.now() - previousAttempt.attemptedAt < geocodeRetryIntervalMs)
+            ) {
+              continue;
+            }
+
+            const attempt: GeocodeAttempt = {
+              coordinateKey,
+              attemptedAt: Date.now(),
+              status: "pending",
+            };
+            attempts.set(equipmentId, attempt);
+            const controller = new AbortController();
+            controllers.add(controller);
+            const userId = user.uid;
+            const geocodeUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude.toFixed(5)}&lon=${longitude.toFixed(5)}`;
+
+            void (async () => {
+              try {
+                const response = await fetch(geocodeUrl, {
+                  headers: { Accept: "application/json" },
+                  signal: controller.signal,
+                });
+                if (!response.ok) throw new Error("Reverse geocoding failed.");
+                const result = (await response.json()) as { display_name?: unknown };
+                if (typeof result.display_name !== "string" || !result.display_name.trim()) {
+                  throw new Error("Reverse geocoding returned no address.");
+                }
+                if (
+                  !active ||
+                  currentUserId !== userId ||
+                  latestCoordinateKeys.get(equipmentId) !== coordinateKey
+                ) {
+                  return;
+                }
+
+                await refreshBaanoolEquipmentTelemetry(equipmentId, {
+                  ...telemetry,
+                  locationAddress: result.display_name.trim(),
+                });
+                attempt.status = "succeeded";
+              } catch {
+                if (active && currentUserId === userId && !controller.signal.aborted) {
+                  attempt.status = "failed";
+                  attempt.attemptedAt = Date.now();
+                  console.error("IoT location geocode failed", {
+                    equipmentId,
+                    errorCode: "geocode_failed",
+                  });
+                }
+              } finally {
+                controllers.delete(controller);
+              }
+            })();
           }
-          if (!stopPolling) stopPolling = startIoTPolling(poll);
+
+          for (const equipmentId of latestCoordinateKeys.keys()) {
+            if (!seenEquipment.has(equipmentId)) {
+              latestCoordinateKeys.delete(equipmentId);
+              attempts.delete(equipmentId);
+            }
+          }
         },
         snapshotErrorHandler(
           'components/iot-owner-poll.tsx query(collection(getFirebaseFirestore(), "equipment"), where("ownerId", "==", user.uid))',
@@ -107,9 +152,11 @@ export function IoTOwnerPoll() {
     });
 
     return () => {
+      active = false;
+      currentUserId = undefined;
       stopAuth();
       stopEquipment();
-      stopPolling?.();
+      abortLookups();
     };
   }, []);
 
