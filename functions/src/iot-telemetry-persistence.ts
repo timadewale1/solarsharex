@@ -29,7 +29,30 @@ export async function persistBaanoolEquipmentTelemetry(
       );
     }
 
-    const previousPowerState = currentSnapshot.data()?.iotTelemetry?.powerState ?? "unknown";
+    const currentEquipment = currentSnapshot.data()!;
+    let nowAddress = telemetry.nowAddress;
+    let equipmentUpdates = telemetry.equipmentUpdates;
+    const currentLatitude = Number(currentEquipment.latitude);
+    const currentLongitude = Number(currentEquipment.longitude);
+    const coordinatesMatch =
+      Number.isFinite(currentLatitude) &&
+      Number.isFinite(currentLongitude) &&
+      currentLatitude.toFixed(5) === telemetry.latitude.toFixed(5) &&
+      currentLongitude.toFixed(5) === telemetry.longitude.toFixed(5);
+    const currentLocation =
+      typeof currentEquipment.location === "string" ? currentEquipment.location : "";
+    if (
+      coordinatesMatch &&
+      /^IoT location\s*\(/i.test(telemetry.nowAddress) &&
+      currentLocation &&
+      !/^IoT location\s*\(/i.test(currentLocation)
+    ) {
+      equipmentUpdates = { ...telemetry.equipmentUpdates };
+      delete equipmentUpdates.location;
+      nowAddress = currentLocation;
+    }
+
+    const previousPowerState = currentEquipment.iotTelemetry?.powerState ?? "unknown";
     const transition = getWorkSessionTransition(previousPowerState, telemetry.nextPowerState);
     const openLogs = transition
       ? await transaction.get(ref.collection("workLogs").where("endedAt", "==", null))
@@ -41,7 +64,7 @@ export async function persistBaanoolEquipmentTelemetry(
           )
         : null;
 
-    transaction.update(ref, telemetry.equipmentUpdates);
+    transaction.update(ref, equipmentUpdates);
     if (!transition || !openLogs) return;
 
     for (const openLog of openLogs.docs) {
@@ -53,7 +76,7 @@ export async function persistBaanoolEquipmentTelemetry(
       );
       transaction.update(openLog.ref, {
         endedAt: observedTimestamp,
-        endLocation: telemetry.nowAddress,
+        endLocation: nowAddress,
         endLatitude: telemetry.latitude,
         endLongitude: telemetry.longitude,
         durationSeconds,
@@ -75,7 +98,7 @@ export async function persistBaanoolEquipmentTelemetry(
       ownerId: expectedOwnerId,
       startedAt: observedTimestamp,
       endedAt: null,
-      startLocation: telemetry.nowAddress,
+      startLocation: nowAddress,
       startLatitude: telemetry.latitude,
       startLongitude: telemetry.longitude,
       durationSeconds: null,
