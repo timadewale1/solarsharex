@@ -53,9 +53,6 @@ vi.mock("@/components/profile-name", () => ({
 vi.mock("@/components/verification-banner", () => ({
   VerificationBanner: () => null,
 }));
-vi.mock("@/components/iot-owner-poll", () => ({
-  IoTOwnerPoll: () => null,
-}));
 vi.mock("@/components/admin-demo-mode", () => ({
   AdminDemoBanner: () => null,
 }));

@@ -1,14 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
+  const scheduleState: { exists: boolean; status?: string } = { exists: false };
+  const openLogsQuery = { kind: "open-logs" };
+  const activeRequestsQuery = { kind: "active-requests" };
+  const openLogRef = { id: "work-log-1" };
+  const scheduleMarkerRef = { id: "schedule-marker" };
+  const equipmentQuery = {
+    where: vi.fn(() => equipmentQuery),
+    get: vi.fn(),
+    doc: vi.fn(() => equipmentRef),
+  };
+  const enqueueTask = vi.fn().mockResolvedValue(undefined);
+  const taskQueue = vi.fn(() => ({ enqueue: enqueueTask }));
+  const getIdTokenClient = vi.fn();
+  const idTokenRequest = vi.fn();
   const profileRef = { get: vi.fn(), set: vi.fn() };
   const preferencesRef = { set: vi.fn() };
   const workspaceRef = { set: vi.fn() };
-  const equipmentRef = { id: "equipment-1", create: vi.fn(), get: vi.fn() };
+  const equipmentRef = {
+    id: "equipment-1",
+    create: vi.fn(),
+    get: vi.fn(),
+    collection: vi.fn(() => ({
+      where: vi.fn(() => openLogsQuery),
+      doc: vi.fn(() => openLogRef),
+    })),
+  };
   const transaction = {
     get: vi.fn(),
-    update: vi.fn(),
-    create: vi.fn(),
+    update: vi.fn((reference, updates) => {
+      if (reference === scheduleMarkerRef && typeof updates.status === "string") {
+        scheduleState.status = updates.status;
+      }
+    }),
+    create: vi.fn((reference, data) => {
+      if (reference === scheduleMarkerRef) {
+        scheduleState.exists = true;
+        scheduleState.status = data.status;
+      }
+    }),
     set: vi.fn(),
   };
   const auth = {
@@ -21,16 +52,45 @@ const mocks = vi.hoisted(() => {
         ? profileRef
         : path === "users/user-1/preferences/workspace"
           ? workspaceRef
-          : path.startsWith("equipment/")
-            ? equipmentRef
-            : preferencesRef,
+          : path.startsWith("scheduledBaanoolPolls/")
+            ? scheduleMarkerRef
+            : path.startsWith("equipment/")
+              ? equipmentRef
+              : preferencesRef,
     ),
-    collection: vi.fn(() => ({ doc: vi.fn(() => equipmentRef) })),
+    collection: vi.fn((name: string) =>
+      name === "equipment"
+        ? equipmentQuery
+        : {
+            doc: vi.fn(() => equipmentRef),
+            where: vi.fn(() => activeRequestsQuery),
+          },
+    ),
     runTransaction: vi.fn((callback: (transaction: typeof mocks.transaction) => unknown) =>
       callback(transaction),
     ),
   };
-  return { profileRef, preferencesRef, workspaceRef, equipmentRef, transaction, auth, db };
+  const functions = { taskQueue };
+  return {
+    openLogsQuery,
+    activeRequestsQuery,
+    openLogRef,
+    scheduleState,
+    scheduleMarkerRef,
+    equipmentQuery,
+    enqueueTask,
+    taskQueue,
+    functions,
+    getIdTokenClient,
+    idTokenRequest,
+    profileRef,
+    preferencesRef,
+    workspaceRef,
+    equipmentRef,
+    transaction,
+    auth,
+    db,
+  };
 });
 
 vi.mock("firebase-admin/app", () => ({ initializeApp: vi.fn() }));
@@ -46,6 +106,7 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 vi.mock("firebase-admin/messaging", () => ({ getMessaging: vi.fn() }));
 vi.mock("firebase-admin/storage", () => ({ getStorage: vi.fn() }));
+vi.mock("firebase-admin/functions", () => ({ getFunctions: () => mocks.functions }));
 vi.mock("firebase-functions/params", () => ({ defineSecret: () => ({ value: () => "secret" }) }));
 vi.mock("firebase-functions/v2/https", () => ({
   HttpsError: class HttpsError extends Error {
@@ -63,15 +124,28 @@ vi.mock("firebase-functions/v2/firestore", () => ({
   onDocumentUpdated: (...args: Array<unknown>) => args[args.length - 1],
   onDocumentWritten: (...args: Array<unknown>) => args[args.length - 1],
 }));
+vi.mock("firebase-functions/v2/scheduler", () => ({
+  onSchedule: (...args: Array<unknown>) => args[args.length - 1],
+}));
+vi.mock("firebase-functions/v2/tasks", () => ({
+  onTaskDispatched: (...args: Array<unknown>) => args[args.length - 1],
+}));
 vi.mock("firebase-functions/logger", () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }));
 vi.mock("pdfkit", () => ({ default: class PDFDocument {} }));
+vi.mock("google-auth-library", () => ({
+  GoogleAuth: vi.fn(() => ({ getIdTokenClient: mocks.getIdTokenClient })),
+}));
 
 import {
   createEquipment,
+  pollConnectedBaanoolEquipment,
   recordLegalConsent,
   refreshBaanoolEquipmentTelemetry,
+  scheduleBaanoolEquipmentPolls,
   submitOnboarding,
 } from "./index";
+import type { Firestore } from "firebase-admin/firestore";
+import { persistBaanoolEquipmentTelemetry } from "./iot-telemetry-persistence";
 
 describe("recordLegalConsent", () => {
   beforeEach(() => {
@@ -364,5 +438,217 @@ describe("refreshBaanoolEquipmentTelemetry", () => {
         }),
       }),
     );
+  });
+});
+
+describe("server telemetry polling", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("creates one work log on power-on, closes it on power-off, and ignores repeated readings", async () => {
+    let currentPowerState: "off" | "on" = "off";
+    const openLog = {
+      id: "work-log-1",
+      ref: mocks.openLogRef,
+      data: () => ({ startedAt: { toMillis: () => 1_000 } }),
+    };
+    mocks.transaction.get.mockImplementation(async (reference: unknown) => {
+      if (reference === mocks.equipmentRef) {
+        return {
+          exists: true,
+          data: () => ({
+            ownerId: "user-1",
+            iotTelemetry: { powerState: currentPowerState },
+          }),
+        };
+      }
+      if (reference === mocks.openLogsQuery) {
+        return { docs: currentPowerState === "on" ? [openLog] : [] };
+      }
+      if (reference === mocks.activeRequestsQuery) return { docs: [] };
+      throw new Error("Unexpected Firestore query.");
+    });
+
+    const makeTelemetry = (powerState: "on" | "off", observedAt: number) => ({
+      nextPowerState: powerState,
+      observedAt: new Date(observedAt),
+      equipmentUpdates: { iotTelemetry: { powerState } },
+      nowAddress: "IoT location (12.000000, 8.500000)",
+      latitude: 12,
+      longitude: 8.5,
+    });
+
+    await persistBaanoolEquipmentTelemetry(
+      mocks.db as unknown as Firestore,
+      "equipment-1",
+      "user-1",
+      makeTelemetry("on", 2_000),
+    );
+    currentPowerState = "on";
+
+    await persistBaanoolEquipmentTelemetry(
+      mocks.db as unknown as Firestore,
+      "equipment-1",
+      "user-1",
+      makeTelemetry("on", 3_000),
+    );
+
+    expect(mocks.transaction.create).toHaveBeenCalledOnce();
+    expect(mocks.transaction.create).toHaveBeenCalledWith(
+      mocks.openLogRef,
+      expect.objectContaining({ ownerId: "user-1", endedAt: null }),
+    );
+
+    await persistBaanoolEquipmentTelemetry(
+      mocks.db as unknown as Firestore,
+      "equipment-1",
+      "user-1",
+      makeTelemetry("off", 4_000),
+    );
+
+    expect(mocks.transaction.update).toHaveBeenCalledWith(
+      mocks.openLogRef,
+      expect.objectContaining({ endedAt: expect.anything(), durationSeconds: 3 }),
+    );
+    expect(mocks.transaction.create).toHaveBeenCalledOnce();
+  });
+});
+
+describe("BAANOO poll scheduling", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.scheduleState.exists = false;
+    mocks.scheduleState.status = undefined;
+    mocks.enqueueTask.mockResolvedValue(undefined);
+  });
+
+  it("enqueues two tasks 30 seconds apart once per scheduler minute", async () => {
+    mocks.transaction.get.mockImplementation(async (reference: unknown) => {
+      if (reference === mocks.scheduleMarkerRef) {
+        return {
+          exists: mocks.scheduleState.exists,
+          data: () => ({ status: mocks.scheduleState.status }),
+        };
+      }
+      throw new Error("Unexpected Firestore reference.");
+    });
+
+    const invoke = scheduleBaanoolEquipmentPolls as unknown as (event: {
+      scheduleTime: string;
+    }) => Promise<void>;
+    const event = { scheduleTime: "2026-12-15T08:30:00Z" };
+    await invoke(event);
+    await invoke(event);
+
+    const scheduledTimes = mocks.enqueueTask.mock.calls.map(([, options]) =>
+      options.scheduleTime.toISOString(),
+    );
+    expect(scheduledTimes).toEqual(["2026-12-15T08:30:00.000Z", "2026-12-15T08:30:30.000Z"]);
+    expect(mocks.enqueueTask).toHaveBeenCalledTimes(2);
+    expect(mocks.transaction.create).toHaveBeenCalledOnce();
+  });
+});
+
+describe("pollConnectedBaanoolEquipment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getIdTokenClient.mockResolvedValue({ request: mocks.idTokenRequest });
+    mocks.idTokenRequest.mockResolvedValue({ status: 200, data: { results: [] } });
+  });
+
+  it("polls connected devices and persists their readings without owner authentication", async () => {
+    mocks.equipmentQuery.get.mockResolvedValue({
+      docs: [
+        {
+          id: "equipment-1",
+          data: () => ({
+            ownerId: "user-1",
+            iotConnected: true,
+            iotDeviceName: "Pump 1",
+          }),
+        },
+        {
+          id: "equipment-2",
+          data: () => ({
+            ownerId: "user-2",
+            iotConnected: false,
+            iotDeviceName: "Pump 2",
+          }),
+        },
+        {
+          id: "equipment-3",
+          data: () => ({ ownerId: "user-3", iotConnected: true }),
+        },
+      ],
+    });
+    mocks.idTokenRequest.mockResolvedValue({
+      status: 200,
+      data: {
+        requestId: "route-request-1",
+        results: [
+          {
+            equipmentId: "equipment-1",
+            telemetry: {
+              location: { latitude: 12, longitude: 8.5 },
+              status: "online",
+              statusLabel: "online",
+              batteryPercent: 100,
+              powerState: "off",
+              acc: "Turn off",
+              gsmSignal: "Strong",
+            },
+          },
+        ],
+      },
+    });
+    mocks.transaction.get.mockImplementation(async (reference: unknown) => {
+      if (reference === mocks.equipmentRef) {
+        return {
+          exists: true,
+          data: () => ({ ownerId: "user-1", iotTelemetry: { powerState: "off" } }),
+        };
+      }
+      throw new Error("Unexpected Firestore reference.");
+    });
+
+    const invoke = pollConnectedBaanoolEquipment as unknown as (request: {
+      data: Record<string, unknown>;
+    }) => Promise<void>;
+    await invoke({ data: {} });
+
+    expect(mocks.equipmentQuery.where).toHaveBeenCalledWith("iotConnected", "==", true);
+    expect(mocks.getIdTokenClient).toHaveBeenCalledWith(
+      "https://solarsharex.vercel.app/api/iot/baanool",
+    );
+    expect(mocks.idTokenRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "https://solarsharex.vercel.app/api/iot/baanool",
+        method: "POST",
+        headers: expect.objectContaining({ "x-baanool-poll": "1" }),
+        data: {
+          action: "poll",
+          devices: [{ equipmentId: "equipment-1", equipmentName: "Pump 1" }],
+        },
+      }),
+    );
+    expect(mocks.transaction.update).toHaveBeenCalledWith(
+      mocks.equipmentRef,
+      expect.objectContaining({
+        iotTelemetry: expect.objectContaining({ batteryPercent: 100, powerState: "off" }),
+      }),
+    );
+  });
+
+  it("does not call BAANOO when no connected equipment is found", async () => {
+    mocks.equipmentQuery.get.mockResolvedValue({ docs: [] });
+    const invoke = pollConnectedBaanoolEquipment as unknown as (request: {
+      data: Record<string, unknown>;
+    }) => Promise<void>;
+
+    await invoke({ data: {} });
+
+    expect(mocks.getIdTokenClient).not.toHaveBeenCalled();
+    expect(mocks.idTokenRequest).not.toHaveBeenCalled();
   });
 });

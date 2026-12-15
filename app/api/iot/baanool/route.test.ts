@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => {
     close: vi.fn().mockResolvedValue(undefined),
   };
   const browser = { newContext: vi.fn().mockResolvedValue(context) };
+  const verifyIdToken = vi.fn();
 
   return {
     launch: vi.fn(),
@@ -45,6 +46,7 @@ const mocks = vi.hoisted(() => {
     browser,
     context,
     page,
+    verifyIdToken,
   };
 });
 
@@ -57,15 +59,22 @@ vi.mock("@sparticuz/chromium", () => ({
 
 vi.mock("playwright", () => ({ chromium: { launch: mocks.launch } }));
 vi.mock("playwright-core", () => ({ chromium: { launch: mocks.launch } }));
+vi.mock("google-auth-library", () => ({
+  OAuth2Client: vi.fn(() => ({ verifyIdToken: mocks.verifyIdToken })),
+}));
 
 import { POST } from "./route";
 
 describe("Baanool IoT route", () => {
+  const pollAudience = "https://solarsharex.example/api/iot/baanool";
+  const serviceAccountEmail = "718143775313-compute@developer.gserviceaccount.com";
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_FIREBASE_API_KEY", "test-api-key");
     vi.stubEnv("BAANOO_TEST_EMAIL", "test@example.com");
     vi.stubEnv("BAANOO_TEST_PASSWORD", "test-password");
+    vi.stubEnv("BAANOO_POLL_SERVICE_ACCOUNT_EMAIL", serviceAccountEmail);
     vi.stubEnv("VERCEL", "1");
     vi.stubGlobal(
       "fetch",
@@ -80,6 +89,136 @@ describe("Baanool IoT route", () => {
     vi.stubGlobal("__baanoolSession", undefined);
     mocks.executablePath.mockResolvedValue("/opt/chromium/chrome");
     mocks.launch.mockResolvedValue(mocks.browser);
+    mocks.verifyIdToken.mockResolvedValue({
+      getPayload: () => ({ email: serviceAccountEmail, email_verified: true }),
+    });
+  });
+
+  it("accepts a trusted Google service identity for a server poll batch", async () => {
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: [{ equipmentId: "equipment-1", equipmentName: "Pump 1" }],
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.verifyIdToken).toHaveBeenCalledWith({
+      idToken: "google-poller-token",
+      audience: pollAudience,
+    });
+    expect(await response.json()).toMatchObject({
+      results: [{ equipmentId: "equipment-1", telemetry: { batteryPercent: 100 } }],
+    });
+  });
+
+  it("rejects a Google poll token with the wrong audience", async () => {
+    mocks.verifyIdToken.mockRejectedValue(new Error("Wrong recipient, payload audience mismatch"));
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer wrong-audience-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action: "poll", devices: [] }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ errorCode: "invalid_auth" });
+    expect(mocks.page.goto).not.toHaveBeenCalled();
+  });
+
+  it("rejects a Google poll token from a different service account", async () => {
+    mocks.verifyIdToken.mockResolvedValue({
+      getPayload: () => ({ email: "other-service@solarsharex.iam.gserviceaccount.com" }),
+    });
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer untrusted-service-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action: "poll", devices: [] }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ errorCode: "invalid_auth" });
+    expect(mocks.page.goto).not.toHaveBeenCalled();
+  });
+
+  it("returns successful telemetry and a safe failure code when a batch device fails", async () => {
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    mocks.page.goto.mockRejectedValueOnce(new Error("portal selector missing"));
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: [
+            { equipmentId: "equipment-1", equipmentName: "Pump 1" },
+            { equipmentId: "equipment-2", equipmentName: "Pump 1" },
+          ],
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      results: [
+        { equipmentId: "equipment-1", errorCode: "portal_error" },
+        { equipmentId: "equipment-2", telemetry: { batteryPercent: 100 } },
+      ],
+    });
+  });
+
+  it("rejects poll batches larger than five devices", async () => {
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: Array.from({ length: 6 }, (_, index) => ({
+            equipmentId: `equipment-${index}`,
+            equipmentName: `Pump ${index}`,
+          })),
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ errorCode: "invalid_poll_batch" });
+    expect(mocks.page.goto).not.toHaveBeenCalled();
   });
 
   it("serializesConcurrentRequestsOnSharedPage", async () => {

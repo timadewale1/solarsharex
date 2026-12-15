@@ -1,6 +1,7 @@
 import chromium from "@sparticuz/chromium";
 import { randomUUID } from "node:crypto";
 import { chromium as playwrightChromium, type BrowserContext } from "playwright-core";
+import { OAuth2Client } from "google-auth-library";
 import { NextResponse } from "next/server";
 import { parseBaanoolDeviceText } from "@/lib/iot/baanool-parser";
 
@@ -20,8 +21,15 @@ type PageLockWaiter = {
 
 const pageLockTimeoutMs = 8_000;
 const retryRemainingBudgetMs = 20_000;
+const maxPollBatchSize = 5;
+const googleAuthClient = new OAuth2Client();
 let pageLockHeld = false;
 const pageLockQueue: PageLockWaiter[] = [];
+
+type PollDevice = {
+  equipmentId: string;
+  equipmentName: string;
+};
 
 declare global {
   var __baanoolSession: BaanoolSession | undefined;
@@ -38,6 +46,20 @@ class InvalidFirebaseTokenError extends Error {
   constructor() {
     super("Your login is invalid or expired.");
     this.name = "InvalidFirebaseTokenError";
+  }
+}
+
+class InvalidPollerTokenError extends Error {
+  constructor() {
+    super("The server polling identity is invalid.");
+    this.name = "InvalidPollerTokenError";
+  }
+}
+
+class PollIdentityConfigurationError extends Error {
+  constructor() {
+    super("The server polling identity is not configured.");
+    this.name = "PollIdentityConfigurationError";
   }
 }
 
@@ -143,6 +165,45 @@ async function verifyFirebaseToken(token: string) {
   return user;
 }
 
+async function verifyPollerToken(token: string, audience: string) {
+  const expectedEmail = process.env.BAANOO_POLL_SERVICE_ACCOUNT_EMAIL;
+  if (!expectedEmail) throw new PollIdentityConfigurationError();
+
+  let ticket;
+  try {
+    ticket = await googleAuthClient.verifyIdToken({ idToken: token, audience });
+  } catch {
+    throw new InvalidPollerTokenError();
+  }
+  const payload = ticket.getPayload();
+  if (payload?.email !== expectedEmail || payload.email_verified !== true) {
+    throw new InvalidPollerTokenError();
+  }
+}
+
+function parsePollDevices(value: unknown): PollDevice[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > maxPollBatchSize) {
+    return undefined;
+  }
+
+  const devices: PollDevice[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
+    const record = item as Record<string, unknown>;
+    const equipmentId = typeof record.equipmentId === "string" ? record.equipmentId.trim() : "";
+    const equipmentName =
+      typeof record.equipmentName === "string" ? record.equipmentName.trim() : "";
+    if (!equipmentId || equipmentId.length > 128 || !equipmentName || equipmentName.length > 100) {
+      return undefined;
+    }
+    devices.push({ equipmentId, equipmentName });
+  }
+
+  return new Set(devices.map((device) => device.equipmentId)).size === devices.length
+    ? devices
+    : undefined;
+}
+
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -223,15 +284,63 @@ export async function POST(request: Request) {
   const requestId = randomUUID();
   const deadline = Date.now() + maxDuration * 1_000;
   try {
+    const serverPoll = request.headers.get("x-baanool-poll") === "1";
     const authorization = request.headers.get("authorization");
     const token = authorization?.replace(/^Bearer\s+/i, "");
     if (!token) return errorResponse("Sign in is required.", 401, requestId, "missing_auth");
-    await verifyFirebaseToken(token);
+    if (serverPoll) {
+      await verifyPollerToken(token, request.url);
+    } else {
+      await verifyFirebaseToken(token);
+    }
 
     const body = (await request.json()) as {
-      action?: "login" | "connect" | "refresh";
-      equipmentName?: string;
+      action?: unknown;
+      equipmentName?: unknown;
+      devices?: unknown;
     };
+    if (serverPoll) {
+      if (body.action !== "poll") {
+        return errorResponse("Invalid IoT action.", 400, requestId, "invalid_action");
+      }
+      const devices = parsePollDevices(body.devices);
+      if (!devices) {
+        return errorResponse("Invalid IoT poll batch.", 400, requestId, "invalid_poll_batch");
+      }
+
+      const results = [];
+      for (const device of devices) {
+        try {
+          const telemetry = await withTransientRetry(
+            () => readDevice(device.equipmentName),
+            requestId,
+            deadline,
+          );
+          results.push({ equipmentId: device.equipmentId, telemetry });
+        } catch (error) {
+          const errorCode =
+            error instanceof PageLockTimeoutError
+              ? "lock_timeout"
+              : isTransientPortalError(error)
+                ? "transient_portal_error"
+                : "portal_error";
+          console.error("BAANOO poll device failed", {
+            requestId,
+            equipmentId: device.equipmentId,
+            errorCode,
+          });
+          results.push({
+            equipmentId: device.equipmentId,
+            errorCode,
+            ...(errorCode === "lock_timeout" || errorCode === "transient_portal_error"
+              ? { retryable: true }
+              : {}),
+          });
+        }
+      }
+      return NextResponse.json({ results, requestId });
+    }
+
     if (body.action === "login") {
       await withTransientRetry(() => withPageLock(() => getSession()), requestId, deadline);
       return NextResponse.json({ connected: true, expiresInHours: 12 });
@@ -239,7 +348,7 @@ export async function POST(request: Request) {
     if (body.action !== "connect" && body.action !== "refresh") {
       return errorResponse("Invalid IoT action.", 400, requestId, "invalid_action");
     }
-    const equipmentName = body.equipmentName?.trim();
+    const equipmentName = typeof body.equipmentName === "string" ? body.equipmentName.trim() : "";
     if (!equipmentName) {
       return errorResponse("Equipment name is required.", 400, requestId, "missing_equipment_name");
     }
@@ -250,9 +359,21 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ telemetry });
   } catch (error) {
-    if (error instanceof InvalidFirebaseTokenError) {
+    if (error instanceof InvalidFirebaseTokenError || error instanceof InvalidPollerTokenError) {
       console.error("BAANOO request failed", { requestId, errorCode: "invalid_auth" });
       return errorResponse(error.message, 401, requestId, "invalid_auth");
+    }
+    if (error instanceof PollIdentityConfigurationError) {
+      console.error("BAANOO request failed", {
+        requestId,
+        errorCode: "poll_identity_unconfigured",
+      });
+      return errorResponse(
+        "Server polling is not configured.",
+        503,
+        requestId,
+        "poll_identity_unconfigured",
+      );
     }
     if (error instanceof PageLockTimeoutError) {
       console.error("BAANOO request failed", { requestId, errorCode: "lock_timeout" });

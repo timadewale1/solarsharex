@@ -1,5 +1,8 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/image", () => ({ default: "img" }));
@@ -25,5 +28,15 @@ describe("BrandLogo", () => {
     expect(image?.getAttribute("alt")).toBe("SolarShareX");
 
     await act(async () => root.unmount());
+  });
+
+  it("serves the current root wordmark asset from public", () => {
+    const rootLogo = readFileSync(join(process.cwd(), "solarsharex_logo.png"));
+    const publicLogo = readFileSync(join(process.cwd(), "public", "solarsharex_logo.png"));
+
+    const rootHash = createHash("sha256").update(rootLogo).digest("hex");
+    const publicHash = createHash("sha256").update(publicLogo).digest("hex");
+
+    expect(publicHash).toBe(rootHash);
   });
 });

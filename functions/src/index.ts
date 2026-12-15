@@ -1,20 +1,27 @@
+import { createHash } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getFunctions } from "firebase-admin/functions";
 import { FieldPath, FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getStorage } from "firebase-admin/storage";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
 import { onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onSchedule, type ScheduledEvent } from "firebase-functions/v2/scheduler";
+import { onTaskDispatched } from "firebase-functions/v2/tasks";
+import { GoogleAuth } from "google-auth-library";
 import * as logger from "firebase-functions/logger";
 import PDFDocument from "pdfkit";
 import {
   buildEquipmentTelemetryNotification,
-  calculateWorkSessionDurationSeconds,
   getChangedTelemetryFields,
   getTelemetryNotificationDocumentId,
-  getWorkSessionTransition,
 } from "./iot-telemetry";
+import {
+  persistBaanoolEquipmentTelemetry,
+  type BaanoolTelemetryUpdate,
+} from "./iot-telemetry-persistence";
 import { validateEquipmentRateNgn } from "./finance/calculations";
 import {
   EquipmentPriceUpdateError,
@@ -76,6 +83,9 @@ initializeApp();
 const db = getFirestore();
 const storage = getStorage();
 const PAYSTACK_SECRET_KEY = defineSecret("PAYSTACK_SECRET_KEY");
+const BAANOO_POLL_URL = "https://solarsharex.vercel.app/api/iot/baanool";
+const BAANOO_POLL_BATCH_SIZE = 5;
+const baanoolPollAuth = new GoogleAuth();
 const BAANOO_TEST_EQUIPMENT_ID = "baanool-iot-test-pump-1";
 const BAANOO_TEST_OWNER_UID = "VXuZsSXH8dVoTzlspgeczl4uLMF3";
 const SERVICES = ["irrigation", "threshing", "milling", "haulage"] as const;
@@ -230,6 +240,59 @@ function baanoolStatusFields(telemetry: Record<string, unknown>) {
     ...(batteryPercent !== undefined ? { batteryPercent } : {}),
   };
 }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function buildBaanoolTelemetryUpdate(rawTelemetry: unknown): BaanoolTelemetryUpdate {
+  if (!isRecord(rawTelemetry)) {
+    throw new HttpsError("invalid-argument", "IoT telemetry is missing.");
+  }
+  const telemetry = rawTelemetry;
+  const location = isRecord(telemetry.location) ? telemetry.location : undefined;
+  const latitude = Number(location?.latitude);
+  const longitude = Number(location?.longitude);
+  if (
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    throw new HttpsError("invalid-argument", "IoT coordinates are invalid.");
+  }
+
+  const nextPowerState =
+    telemetry.powerState === "on" || telemetry.powerState === "off"
+      ? telemetry.powerState
+      : "unknown";
+  const observedAt = new Date();
+  const nowAddress =
+    typeof telemetry.locationAddress === "string" && telemetry.locationAddress.trim()
+      ? `${telemetry.locationAddress.trim()} (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`
+      : `IoT location (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`;
+  const equipmentUpdates = {
+    latitude,
+    longitude,
+    location: nowAddress,
+    iotTelemetry: {
+      location: { latitude, longitude },
+      ...baanoolStatusFields(telemetry),
+      powerState: nextPowerState,
+      acc: text(telemetry.acc, "ACC state", 80, true) ?? null,
+      gsmSignal: text(telemetry.gsmSignal, "GSM signal", 40, true) ?? null,
+      reportedAt: typeof telemetry.reportedAt === "string" ? telemetry.reportedAt : null,
+      observedAt: observedAt.toISOString(),
+      source: "BAANOO IoT portal",
+    },
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+
+  return { nextPowerState, observedAt, equipmentUpdates, nowAddress, latitude, longitude };
+}
+
 function serviceInput(raw: unknown) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw new HttpsError("invalid-argument", "Request body is invalid.");
@@ -2028,132 +2091,227 @@ export const refreshBaanoolEquipmentTelemetry = onCall(
     if (equipment.iotConnected !== true || typeof equipment.iotDeviceName !== "string")
       throw new HttpsError("failed-precondition", "This equipment is not connected to IoT.");
 
-    const rawTelemetry = data.iotTelemetry;
-    if (!rawTelemetry || typeof rawTelemetry !== "object" || Array.isArray(rawTelemetry))
-      throw new HttpsError("invalid-argument", "IoT telemetry is missing.");
-    const telemetry = rawTelemetry as Record<string, unknown>;
-    const location = telemetry.location as Record<string, unknown> | undefined;
-    const latitude = Number(location?.latitude);
-    const longitude = Number(location?.longitude);
-    if (
-      !Number.isFinite(latitude) ||
-      latitude < -90 ||
-      latitude > 90 ||
-      !Number.isFinite(longitude) ||
-      longitude < -180 ||
-      longitude > 180
-    )
-      throw new HttpsError("invalid-argument", "IoT coordinates are invalid.");
-    const nextPowerState =
-      telemetry.powerState === "on" || telemetry.powerState === "off"
-        ? telemetry.powerState
-        : "unknown";
-    const observedAt = new Date();
-    const observedTimestamp = Timestamp.fromDate(observedAt);
-    const nowAddress =
-      typeof telemetry.locationAddress === "string" && telemetry.locationAddress.trim()
-        ? `${telemetry.locationAddress.trim()} (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`
-        : `IoT location (${latitude.toFixed(6)}, ${longitude.toFixed(6)})`;
-    const equipmentUpdates = {
-      latitude,
-      longitude,
-      location: nowAddress,
-      iotTelemetry: {
-        location: { latitude, longitude },
-        ...baanoolStatusFields(telemetry),
-        powerState:
-          telemetry.powerState === "on" || telemetry.powerState === "off"
-            ? telemetry.powerState
-            : "unknown",
-        acc: text(telemetry.acc, "ACC state", 80, true) ?? null,
-        gsmSignal: text(telemetry.gsmSignal, "GSM signal", 40, true) ?? null,
-        reportedAt: typeof telemetry.reportedAt === "string" ? telemetry.reportedAt : null,
-        observedAt: observedAt.toISOString(),
-        source: "BAANOO IoT portal",
-      },
-      updatedAt: FieldValue.serverTimestamp(),
-    };
+    const telemetryUpdate = buildBaanoolTelemetryUpdate(data.iotTelemetry);
+    await persistBaanoolEquipmentTelemetry(db, equipmentId, auth.uid, telemetryUpdate);
+    return { equipmentId, refreshed: true };
+  },
+);
+
+function isDuplicateBaanoolPollTaskError(error: unknown): boolean {
+  return isRecord(error) && error.code === "functions/task-already-exists";
+}
+
+export const scheduleBaanoolEquipmentPolls = onSchedule(
+  {
+    schedule: "every 1 minutes",
+    timeZone: "UTC",
+    region: "us-central1",
+    retryCount: 3,
+    minBackoffSeconds: 30,
+    maxBackoffSeconds: 300,
+  },
+  async (event: ScheduledEvent) => {
+    const scheduledAt = Date.parse(event.scheduleTime);
+    if (!Number.isFinite(scheduledAt)) {
+      throw new Error("BAANOO poll schedule time is invalid.");
+    }
+
+    const minuteStart = Math.floor(scheduledAt / 60_000) * 60_000;
+    const minute = new Date(minuteStart);
+    const minuteKey = minute.toISOString().replace(/[:.]/g, "-");
+    const markerRef = db.doc(`scheduledBaanoolPolls/${minuteKey}`);
+    const shouldEnqueue = await db.runTransaction(async (transaction) => {
+      const marker = await transaction.get(markerRef);
+      if (marker.exists && marker.data()?.status === "enqueued") return false;
+      if (!marker.exists) {
+        transaction.create(markerRef, {
+          status: "enqueuing",
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return true;
+    });
+    if (!shouldEnqueue) return;
+
+    const taskQueue = getFunctions().taskQueue<{ minuteKey: string }>(
+      "pollConnectedBaanoolEquipment",
+    );
+    for (const offsetMilliseconds of [0, 30_000]) {
+      const scheduleTime = new Date(minuteStart + offsetMilliseconds);
+      const taskId = createHash("sha256")
+        .update(`baanool-poll:${minuteKey}:${offsetMilliseconds}`)
+        .digest("hex");
+      try {
+        await taskQueue.enqueue(
+          { minuteKey },
+          {
+            id: taskId,
+            scheduleTime,
+            dispatchDeadlineSeconds: 600,
+          },
+        );
+      } catch (error) {
+        if (!isDuplicateBaanoolPollTaskError(error)) throw error;
+      }
+    }
 
     await db.runTransaction(async (transaction) => {
-      const currentSnapshot = await transaction.get(ref);
-      if (!currentSnapshot.exists || currentSnapshot.data()?.ownerId !== auth.uid)
-        throw new HttpsError("permission-denied", "This equipment is not owned by your account.");
-
-      const previousPowerState = currentSnapshot.data()?.iotTelemetry?.powerState ?? "unknown";
-      const transition = getWorkSessionTransition(previousPowerState, nextPowerState);
-      const openLogs = transition
-        ? await transaction.get(ref.collection("workLogs").where("endedAt", "==", null))
-        : null;
-      const activeRequests =
-        transition === "start"
-          ? await transaction.get(
-              db.collection("serviceRequests").where("equipmentId", "==", equipmentId),
-            )
-          : null;
-
-      transaction.update(ref, equipmentUpdates);
-      if (!transition || !openLogs) return;
-
-      for (const openLog of openLogs.docs) {
-        const startedAt = openLog.data().startedAt as Timestamp | undefined;
-        const startedAtMs = startedAt?.toMillis?.() ?? observedAt.getTime();
-        const durationSeconds = calculateWorkSessionDurationSeconds(
-          startedAtMs,
-          observedAt.getTime(),
-        );
-        if (transition === "stop" || transition === "start") {
-          transaction.update(openLog.ref, {
-            endedAt: observedTimestamp,
-            endLocation: nowAddress,
-            endLatitude: latitude,
-            endLongitude: longitude,
-            durationSeconds,
-            durationMinutes: Math.ceil(durationSeconds / 60),
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
-      }
-
-      if (transition !== "start") return;
-      const activeRequest = (activeRequests?.docs ?? [])
-        .map(
-          (item) => ({ id: item.id, ...item.data() }) as Record<string, unknown> & { id: string },
-        )
-        .find((item) =>
-          ["confirmed", "en_route", "in_progress", "operator_assigned"].includes(
-            String(item.status),
-          ),
-        );
-      const logRef = ref.collection("workLogs").doc();
-      transaction.create(logRef, {
-        logId: logRef.id,
-        equipmentId,
-        ownerId: auth.uid,
-        startedAt: observedTimestamp,
-        endedAt: null,
-        startLocation: nowAddress,
-        startLatitude: latitude,
-        startLongitude: longitude,
-        durationSeconds: null,
-        durationMinutes: null,
-        requestId: activeRequest?.id ?? null,
-        operatorId:
-          typeof activeRequest?.assignedOperatorId === "string"
-            ? activeRequest.assignedOperatorId
-            : null,
-        operatorName:
-          typeof activeRequest?.assignedOperatorName === "string"
-            ? activeRequest.assignedOperatorName
-            : null,
-        serviceType:
-          typeof activeRequest?.serviceType === "string" ? activeRequest.serviceType : null,
-        workLocation: typeof activeRequest?.location === "string" ? activeRequest.location : null,
-        isJobSession: Boolean(activeRequest),
-        createdAt: FieldValue.serverTimestamp(),
+      transaction.update(markerRef, {
+        status: "enqueued",
         updatedAt: FieldValue.serverTimestamp(),
       });
     });
-    return { equipmentId, refreshed: true };
+    logger.info("Scheduled BAANOO poll tasks", { minuteKey });
+  },
+);
+
+type ConnectedBaanoolEquipment = {
+  equipmentId: string;
+  equipmentName: string;
+  ownerId: string;
+};
+
+type BaanoolPollResponse = {
+  requestId?: unknown;
+  results?: unknown;
+};
+
+export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: string }>(
+  {
+    region: "us-central1",
+    maxInstances: 1,
+    concurrency: 1,
+    timeoutSeconds: 540,
+    rateLimits: { maxConcurrentDispatches: 1, maxDispatchesPerSecond: 1 },
+    retryConfig: {
+      maxAttempts: 3,
+      minBackoffSeconds: 30,
+      maxBackoffSeconds: 300,
+    },
+  },
+  async (request) => {
+    const minuteKey = request.data.minuteKey;
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(minuteKey)) {
+      throw new Error("BAANOO poll task key is invalid.");
+    }
+
+    const equipmentSnapshot = await db
+      .collection("equipment")
+      .where("iotConnected", "==", true)
+      .get();
+    const connectedEquipment: ConnectedBaanoolEquipment[] = [];
+    for (const document of equipmentSnapshot.docs) {
+      const equipment = document.data();
+      if (equipment.iotConnected !== true) continue;
+      if (
+        typeof equipment.ownerId !== "string" ||
+        !equipment.ownerId.trim() ||
+        typeof equipment.iotDeviceName !== "string" ||
+        !equipment.iotDeviceName.trim()
+      ) {
+        logger.warn("Skipping connected equipment with incomplete IoT configuration", {
+          minuteKey,
+          equipmentId: document.id,
+          errorCode: "invalid_equipment_config",
+        });
+        continue;
+      }
+      connectedEquipment.push({
+        equipmentId: document.id,
+        equipmentName: equipment.iotDeviceName.trim(),
+        ownerId: equipment.ownerId,
+      });
+    }
+
+    if (connectedEquipment.length === 0) {
+      logger.info("No connected BAANOO equipment to poll", { minuteKey });
+      return;
+    }
+
+    const idTokenClient = await baanoolPollAuth.getIdTokenClient(BAANOO_POLL_URL);
+    let hasRetryableDeviceFailure = false;
+    for (let offset = 0; offset < connectedEquipment.length; offset += BAANOO_POLL_BATCH_SIZE) {
+      const batch = connectedEquipment.slice(offset, offset + BAANOO_POLL_BATCH_SIZE);
+      const response = await idTokenClient.request<BaanoolPollResponse>({
+        url: BAANOO_POLL_URL,
+        method: "POST",
+        headers: { "x-baanool-poll": "1" },
+        data: {
+          action: "poll",
+          devices: batch.map(({ equipmentId, equipmentName }) => ({
+            equipmentId,
+            equipmentName,
+          })),
+        },
+        timeout: 70_000,
+      });
+      if (response.status < 200 || response.status >= 300) {
+        throw new Error(`BAANOO poll endpoint returned status ${response.status}.`);
+      }
+      if (!isRecord(response.data) || !Array.isArray(response.data.results)) {
+        throw new Error("BAANOO poll endpoint returned an invalid response.");
+      }
+
+      const requestId =
+        typeof response.data.requestId === "string" ? response.data.requestId : null;
+      const resultsByEquipment = new Map<string, Record<string, unknown>>();
+      for (const result of response.data.results) {
+        if (isRecord(result) && typeof result.equipmentId === "string") {
+          resultsByEquipment.set(result.equipmentId, result);
+        }
+      }
+
+      for (const equipment of batch) {
+        const result = resultsByEquipment.get(equipment.equipmentId);
+        if (!result) {
+          logger.error("BAANOO poll response omitted an equipment result", {
+            minuteKey,
+            requestId,
+            equipmentId: equipment.equipmentId,
+            errorCode: "missing_result",
+          });
+          hasRetryableDeviceFailure = true;
+          continue;
+        }
+        if (typeof result.errorCode === "string") {
+          const errorCode = ["lock_timeout", "transient_portal_error", "portal_error"].includes(
+            result.errorCode,
+          )
+            ? result.errorCode
+            : "device_error";
+          logger.error("BAANOO device poll failed", {
+            minuteKey,
+            requestId,
+            equipmentId: equipment.equipmentId,
+            errorCode,
+          });
+          if (result.retryable === true) hasRetryableDeviceFailure = true;
+          continue;
+        }
+
+        try {
+          const telemetryUpdate = buildBaanoolTelemetryUpdate(result.telemetry);
+          await persistBaanoolEquipmentTelemetry(
+            db,
+            equipment.equipmentId,
+            equipment.ownerId,
+            telemetryUpdate,
+          );
+        } catch (error) {
+          if (!(error instanceof HttpsError)) throw error;
+          logger.error("BAANOO telemetry persistence rejected", {
+            minuteKey,
+            requestId,
+            equipmentId: equipment.equipmentId,
+            errorCode: error.code,
+          });
+        }
+      }
+    }
+
+    if (hasRetryableDeviceFailure) {
+      throw new Error("BAANOO poll task contains retryable device failures.");
+    }
   },
 );
 
