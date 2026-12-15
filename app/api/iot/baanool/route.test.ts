@@ -231,6 +231,52 @@ describe("Baanool IoT route", () => {
     });
   });
 
+  it("reports portal device-name candidates when the configured name is missing", async () => {
+    vi.stubGlobal("__baanoolSession", {
+      context: mocks.context,
+      expiresAt: Date.now() + 60_000,
+    });
+    mocks.page.locator.mockImplementationOnce(() => ({
+      innerText: vi
+        .fn()
+        .mockResolvedValue(
+          [
+            "Device name: Other Pump",
+            "latitude and longitude: 7.531365,8.999344",
+            "status: still",
+            "ACC: Turn on",
+            "gsm: Strong",
+          ].join("\n"),
+        ),
+    }));
+    const response = await POST(
+      new Request(pollAudience, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer google-poller-token",
+          "x-baanool-poll": "1",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "poll",
+          devices: [{ equipmentId: "equipment-1", equipmentName: "Pump 1" }],
+        }),
+      }),
+    );
+
+    expect(await response.json()).toMatchObject({
+      results: [
+        {
+          equipmentId: "equipment-1",
+          errorCode: "portal_error",
+          failureReason: "device_name_not_found",
+          failureStage: "telemetry_parse",
+          deviceNameCandidates: ["Other Pump"],
+        },
+      ],
+    });
+  });
+
   it("marks Playwright timeouts retryable for the Firebase poller", async () => {
     vi.useFakeTimers();
     const originalNow = Date.now();

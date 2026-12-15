@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe("OwnerShell", () => {
-  it("does not mount an automatic IoT poller", async () => {
+  it("mounts automatic IoT polling for owner sessions", async () => {
     vi.stubGlobal("React", React);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const root = createRoot(document.createElement("div"));
@@ -58,7 +58,7 @@ describe("OwnerShell", () => {
       );
     });
 
-    expect(mocks.poller).not.toHaveBeenCalled();
+    expect(mocks.poller).toHaveBeenCalledOnce();
 
     await act(async () => root.unmount());
   });

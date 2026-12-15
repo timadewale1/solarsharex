@@ -2287,6 +2287,14 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
             typeof result.failureStage === "string" && result.failureStage.length <= 64
               ? result.failureStage
               : "unknown";
+          const deviceNameCandidates = Array.isArray(result.deviceNameCandidates)
+            ? result.deviceNameCandidates
+                .filter(
+                  (candidate): candidate is string =>
+                    typeof candidate === "string" && candidate.length <= 100,
+                )
+                .slice(0, 5)
+            : undefined;
           logger.error("BAANOO device poll failed", {
             minuteKey,
             requestId,
@@ -2295,6 +2303,7 @@ export const pollConnectedBaanoolEquipment = onTaskDispatched<{ minuteKey: strin
             errorCode,
             failureReason,
             failureStage,
+            ...(deviceNameCandidates ? { deviceNameCandidates } : {}),
           });
           if (result.retryable === true) hasRetryableDeviceFailure = true;
           continue;

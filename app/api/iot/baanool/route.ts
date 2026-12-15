@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { chromium as playwrightChromium, type BrowserContext } from "playwright-core";
 import { OAuth2Client } from "google-auth-library";
 import { NextResponse } from "next/server";
-import { parseBaanoolDeviceText } from "@/lib/iot/baanool-parser";
+import { getBaanoolDeviceNameCandidates, parseBaanoolDeviceText } from "@/lib/iot/baanool-parser";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +47,7 @@ class BaanoolDeviceReadError extends Error {
   constructor(
     readonly stage: BaanoolReadStage,
     readonly originalError: unknown,
+    readonly deviceNameCandidates?: string[],
   ) {
     super(originalError instanceof Error ? originalError.message : "BAANOO device read failed.");
     this.name = "BaanoolDeviceReadError";
@@ -115,16 +116,19 @@ function getPortalFailureDetails(error: unknown) {
 
   const cause = error instanceof BaanoolDeviceReadError ? error.originalError : error;
   const failureStage = error instanceof BaanoolDeviceReadError ? error.stage : "unknown";
+  const candidates =
+    error instanceof BaanoolDeviceReadError ? error.deviceNameCandidates : undefined;
+  const candidateDetails = candidates ? { deviceNameCandidates: candidates } : {};
   if (cause instanceof Error && cause.name === "TimeoutError") {
-    return { failureReason: "playwright_timeout", failureStage };
+    return { failureReason: "playwright_timeout", failureStage, ...candidateDetails };
   }
   if (cause instanceof Error && /Could not find .* in the BAANOO portal\./i.test(cause.message)) {
-    return { failureReason: "device_name_not_found", failureStage };
+    return { failureReason: "device_name_not_found", failureStage, ...candidateDetails };
   }
   if (isTransientPortalError(cause)) {
-    return { failureReason: "network_error", failureStage };
+    return { failureReason: "network_error", failureStage, ...candidateDetails };
   }
-  return { failureReason: "portal_error", failureStage };
+  return { failureReason: "portal_error", failureStage, ...candidateDetails };
 }
 
 async function withTransientRetry<T>(
@@ -291,6 +295,7 @@ async function getSession() {
 async function readDevice(equipmentName: string) {
   return withPageLock(async () => {
     let stage: BaanoolReadStage = "session_setup";
+    let deviceNameCandidates: string[] | undefined;
     try {
       const context = await getSession();
       const page =
@@ -323,10 +328,11 @@ async function readDevice(equipmentName: string) {
 
       stage = "telemetry_read";
       const body = await page.locator("body").innerText();
+      deviceNameCandidates = getBaanoolDeviceNameCandidates(body);
       stage = "telemetry_parse";
       return parseBaanoolDeviceText(body, equipmentName);
     } catch (error) {
-      throw new BaanoolDeviceReadError(stage, error);
+      throw new BaanoolDeviceReadError(stage, error, deviceNameCandidates);
     }
   });
 }

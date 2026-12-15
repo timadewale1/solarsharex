@@ -20,6 +20,12 @@ function normalizeDeviceName(value: string): string {
     .toLowerCase();
 }
 
+export function getBaanoolDeviceNameCandidates(body: string): string[] {
+  return Array.from(body.matchAll(/device\s*name\s*[:：]?\s*([^\r\n]+)/gi), (match) =>
+    match[1].trim().replace(/\s+/g, " ").slice(0, 100),
+  ).slice(0, 5);
+}
+
 function findDeviceStart(body: string, deviceName: string): number {
   const expectedName = normalizeDeviceName(deviceName);
   if (!expectedName) return -1;

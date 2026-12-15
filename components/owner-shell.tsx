@@ -23,6 +23,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/logout-button";
 import { ProfileName } from "@/components/profile-name";
 import { VerificationBanner } from "@/components/verification-banner";
+import { IoTOwnerPoll } from "@/components/iot-owner-poll";
 import { NotificationDock } from "@/components/notification-dock";
 const links = [
   ["Overview", "/owner", LayoutDashboard],
@@ -108,6 +109,7 @@ export function OwnerShell({
         {nav}
       </aside>
       <div className="lg:pl-64">
+        <IoTOwnerPoll />
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#dce6dc] bg-white/95 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
