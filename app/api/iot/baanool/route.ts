@@ -19,7 +19,7 @@ type PageLockWaiter = {
   timeout: ReturnType<typeof setTimeout>;
 };
 
-const pageLockTimeoutMs = 8_000;
+const pageLockTimeoutMs = 20_000;
 const retryRemainingBudgetMs = 20_000;
 const maxPollBatchSize = 5;
 const googleAuthClient = new OAuth2Client();

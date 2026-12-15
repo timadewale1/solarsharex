@@ -415,10 +415,18 @@ describe("Baanool IoT route", () => {
     try {
       await navigationStarted;
       const secondRequest = POST(makeRequest());
+      let secondResponseResolved = false;
+      void secondRequest.then(() => {
+        secondResponseResolved = true;
+      });
       await Promise.resolve();
       await Promise.resolve();
       await Promise.resolve();
       await vi.advanceTimersByTimeAsync(8_000);
+      expect(secondResponseResolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(11_999);
+      expect(secondResponseResolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
 
       const secondResponse = await secondRequest;
       const body = await secondResponse.json();

@@ -28,7 +28,13 @@ function findDeviceStart(body: string, deviceName: string): number {
     const actualName = normalizeDeviceName(match[1]);
     const suffix = actualName.slice(expectedName.length);
     const suffixBoundary = [" ", "(", "["].includes(suffix[0] ?? "");
-    if (actualName === expectedName || (actualName.startsWith(expectedName) && suffixBoundary)) {
+    const portalOmitsModelSuffix =
+      actualName.length > 0 && expectedName.startsWith(`${actualName}-`);
+    if (
+      actualName === expectedName ||
+      (actualName.startsWith(expectedName) && suffixBoundary) ||
+      portalOmitsModelSuffix
+    ) {
       return match.index ?? -1;
     }
   }
