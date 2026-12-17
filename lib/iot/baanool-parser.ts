@@ -93,13 +93,7 @@ export function parseBaanoolDeviceText(body: string, deviceName = "Pump 1"): Baa
         : "unknown";
   const statusLabel =
     status === "online" ? "online" : status === "offline" ? rawStatusLabel : "unknown";
-  const accLower = acc.toLowerCase();
-  const powerState =
-    accLower.includes("turn off") || accLower.includes("off")
-      ? "off"
-      : accLower.includes("turn on") || accLower.includes("on") || /^open\b/i.test(acc)
-        ? "on"
-        : "unknown";
+  const powerState = status === "online" ? "on" : status === "offline" ? "off" : "unknown";
   if (!acc || acc.length > 80 || !gsmSignal || gsmSignal.length > 40) {
     throw new Error("The BAANOO portal returned an invalid ACC or GSM value.");
   }

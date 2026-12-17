@@ -90,6 +90,22 @@ describe("parseBaanoolDeviceText", () => {
     });
   });
 
+  it("uses BAANOO status for equipment power instead of ACC", () => {
+    const text = [
+      "Device name: Pump 1",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: offline",
+      "ACC: Turn on",
+      "gsm: Weak",
+    ].join("\n");
+
+    expect(parseBaanoolDeviceText(text)).toMatchObject({
+      status: "offline",
+      powerState: "off",
+      acc: "Turn on",
+    });
+  });
+
   it("maps still to online and extracts a valid battery percentage", () => {
     const text = [
       "Device name: Pump 1",
@@ -108,7 +124,23 @@ describe("parseBaanoolDeviceText", () => {
     });
   });
 
-  it("maps an open ACC state to powered on", () => {
+  it("uses still status as equipment power even when ACC is off", () => {
+    const text = [
+      "Device name: Pump 1",
+      "latitude and longitude: 7.531365,8.999344",
+      "status: still",
+      "ACC: Turn off",
+      "gsm: Strong",
+    ].join("\n");
+
+    expect(parseBaanoolDeviceText(text)).toMatchObject({
+      status: "online",
+      powerState: "on",
+      acc: "Turn off",
+    });
+  });
+
+  it("preserves an open ACC reading separately from equipment power", () => {
     const text = [
       "Device name: Pump 1",
       "latitude and longitude: 7.531365,8.999344",
